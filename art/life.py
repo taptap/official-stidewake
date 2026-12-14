@@ -80,31 +80,42 @@ def capsule():
 def medusa():
     start()
     rng=random.Random(540)
-    # Parametric bell and scalloped rim. Phase travels from bell to oral arms.
-    def p(u,v):
-        a=u*tau;r=.791*(.5+.5*v)*sin(v*1.953)*(.99+.037*cos(16*a))
-        return (r*cos(a),.626*cos(v*1.745)+.042*cos(16*a)*v**3,r*sin(a))
-    def quad(P,i,j,N,M):
-        m.polygon([P(i/N,j/M),P((i+1)/N,j/M),P((i+1)/N,(j+1)/M),P(i/N,(j+1)/M)],'jelly',[(i/N,j/M),((i+1)/N,j/M),((i+1)/N,(j+1)/M),(i/N,(j+1)/M)],(0,1,0))
-    for i in range(96):
-        for j in range(20):quad(p,i,j,96,20)
-    # Four fluted oral arms and a fringe of threadlike marginal tentacles.
+    # UV bands keep the bell, oral arms and marginal strands in one draw.
+    def sheet(surface,cols,rows,band):
+        for j in range(rows+1):
+            for i in range(cols+1):
+                u=i/cols;v=j/rows
+                k=len(m.vertices)
+                x,y,z=surface(u,v)
+                n=unit((x,.14+1.43*y,z)) if band==0 else (0,1,0)
+                m.vertices.append((x,y,z,*n,band+u,v))
+                if i<cols and j<rows:
+                    b=k+cols+1
+                    m.groups['jelly'].extend((k,k+1,b,b,k+1,b+1))
+    def bell(u,v):
+        a=u*tau
+        lobe=cos(16*a+.19*sin(8*a))
+        r=.769*sin(v*1.86)*(.996+.021*lobe*v**2+.009*cos(32*a)*v**6)
+        y=.592*cos(v*1.76)+.036*lobe*v**4+.009*sin(48*a)*v**8
+        return r*cos(a),y,r*sin(a)
+    sheet(bell,192,31,0)
     for i in range(4):
         a=i*tau/4
         def veil(u,v):
-            s=a+v*2.75+.36*sin(v*14+4*u)
-            r=.157+.135*sin(v*pi)+.13*(u-.5)*cos(33*v)
-            w=(u-.5)*.28*(1.-v**2)*(.94+.4*sin(v*31))
-            return (cos(s)*r-w*sin(s),.24-v*1.65+.039*cos(41*v+5*u),sin(s)*r+w*cos(s))
-        for j in range(38):
-            for k in range(4):quad(veil,k,j,4,38)
-    for i in range(42):
-        a=i*tau/42;r=rng.uniform(.491,.703);h=rng.uniform(.74,2.94);w=rng.uniform(.007,.019)
+            t=2*u-1
+            s=a+2.18*v+.24*sin(v*14+a)+.09*sin(23*v+t)
+            r=.116+.105*sin(pi*v)+.054*t*cos(v*22)+.041*t*t*cos(61*v+3*t)
+            w=t*.123*(1.-v*v)*(.96+.31*sin(v*46+a))
+            return (cos(s)*r-w*sin(s),.38-v*(1.71+.17*sin(a))+.026*t*t*cos(66*v+2*t),sin(s)*r+w*cos(s))
+        sheet(veil,10,96,2)
+    for i in range(48):
+        a=i*tau/48;h=rng.uniform(.74,2.94);w=rng.uniform(.005,.014)
+        x,y,z=bell(i/48,1.)
         def tent(u,v):
-            rho=r*(1.-.426*v)+v*.153*sin(a+v*8)
-            edge=w*(2*u-1)*(1-v*.86)
-            return (rho*cos(a)+edge*sin(a),.047-v*h,rho*sin(a)-edge*cos(a)+.22*v*v)
-        for j in range(26):quad(tent,0,j,1,26)
+            rho=1.-.49*v+v*.174*sin(a+v*8)
+            edge=w*(2*u-1)*(1-v*.86)+.071*v*sin(a*7.+v*13.)
+            return (rho*x+edge*sin(a),y-v*h,rho*z-edge*cos(a)+.22*v*v)
+        sheet(tent,1,54,4)
     save('Medusa')
 if __name__=='__main__':
     nursery();capsule();medusa()

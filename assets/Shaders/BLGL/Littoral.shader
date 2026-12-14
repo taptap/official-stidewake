@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode shading_model_pbr,cull_disabled;
 uniform sampler2D mineral : filter_linear_mipmap, repeat_enable;
 uniform sampler2D nacre : filter_linear_mipmap, repeat_enable;
+uniform sampler2D crust : filter_linear_mipmap, repeat_enable;
 uniform sampler2D lobes : filter_linear_mipmap, repeat_enable;
 uniform vec3 tide=vec3(0.,.8,.3);
 uniform vec3 sub=vec3(0.);
@@ -63,12 +64,13 @@ void fragment(){
     float occlusion=.68+.32*cells.b;
     if(c<.5){
         float silt=smoothstep(.16,.69,pattern+.12*wave+.21*grit);
-        float rip=17.6*p.z+3.4*p.x+2.15*sin(p.x*1.347+p.z*.892)+4.2*sin(p.x*.651);
+        float rip=17.6*p.z+3.4*p.x+2.15*sin(p.x*1.347+p.z*.892)+4.2*sin(p.x*.651)+1.35*pattern;
         float ridge=.77*sin(rip)+.23*sin(rip*2.);
-        col=mix(vec3(.123,.159,.109),vec3(.737,.671,.479),silt);
+        col=mix(vec3(.088,.121,.099),vec3(.484,.449,.347),silt);
         col*=(.77+.39*grit+.17*silt*ridge)*(.76+.34*cells.b);
-        col+=vec3(.193,.183,.167)*smoothstep(.63,.89,tex.b);
-        dp=dp*.36-vec3(.046,0.,.284)*silt*(cos(rip)+.39*cos(2.*rip));
+        vec4 sand=texture(crust,p.xz*1.07);
+        col*=.77+.52*sand.b+.23*sand.a;
+        dp=dp*.23+vec3(sand.r-.5,0.,sand.g-.5)*.72-vec3(.036,0.,.172)*silt*(cos(rip)+.39*cos(2.*rip));
     }else if(c<2.5){
         float dip=12.4*p.y+.97*p.x-.69*p.z+3.42*pattern+.52*wave;
         float seam=smoothstep(.43,1.,cos(dip)+.31*sin(dip*2.9));
@@ -76,22 +78,25 @@ void fragment(){
         col=mix(vec3(.031,.044,.063),vec3(.282,.146,.081),smoothstep(.31,.71,pattern));
         col=mix(col,vec3(.062,.19,.114),lichen);
         col=mix(col,vec3(.502,.439,.302),smoothstep(.86,1.19,up+.31*grit-.186*pattern));
-        col*=.39+.71*cells.b+.19*wave-.31*seam;
-        col+=vec3(.361,.084,.041)*smoothstep(.61,.87,tex.b+.23*cells.a);
+        col*=.45+.59*cells.b+.11*wave-.21*seam;
+        col+=vec3(.169,.064,.033)*smoothstep(.61,.87,tex.b+.23*cells.a);
         // Iron deposits, a chalk shelf and dark basalt mark the three outer buoys.
         if(tide.z==2.)col=mix(col,vec3(.382,.132,.039)*cells.b,.66*seam);
         if(tide.z==3.)col=mix(col,vec3(.59,.614,.47)*cells.b,.64*up);
         if(tide.z==4.)col*=vec3(.56,.62,.95);
         dp+=vec3(tex.r-.49,seam*.49-.25,tex.g-.5)*.51;
         occlusion*=.67+.33*up;
-        float crust=lichen*smoothstep(.53,.86,cells.a)*(1.-seam);
-        glow=vec3(.004,.083,.147)*crust*pulse;
+        vec4 shells=texture(crust,p.yz*.53)*w.x+texture(crust,p.xz*.53)*w.y+texture(crust,p.xy*.53)*w.z;
+        float colony=lichen*(1.-seam);
+        col=mix(col,vec3(.473,.416,.292),shells.a*colony);
+        col*=.79+.49*shells.b;
+        glow=vec3(.004,.063,.093)*colony*smoothstep(.53,.86,cells.a)*pulse;
     }else if(c==10.||c==11.){
         float vein=1.-smoothstep(.009,.068,abs(u-.5));
         float stria=.5+.5*cos(117.*u+4.*k+sin(k*13.));
-        col=mix(vec3(.008,.067,.045),c==10.?vec3(.471,.61,.071):vec3(.063,.41,.228),.64*k+.27*pattern+.15*wave);
+        col=mix(vec3(.009,.039,.032),c==10.?vec3(.243,.286,.073):vec3(.062,.213,.121),.64*k+.27*pattern+.15*wave);
         col*=.41+.57*k+.19*stria+.44*vein;
-        glow=col*(.13+.31*rim)*k*tide.y;
+        glow=col*k*((.13+.31*rim)*tide.y+vec3(.015,.053,.094)*night);
         gloss=.361;
         dp*=.23;
     }else if(c>=12.&&c<=14.){
@@ -104,20 +109,20 @@ void fragment(){
         // Project the labyrinth from the pole so grooves can cross the crown.
         float a=6.2831853*u;
         vec2 disc=vec2(sin(a),cos(a))*k;
-        vec4 tissue=texture(lobes,disc*.71+vec2(.21,.63)+.032*(tex.rg-.5));
-        vec3 peak=mix(vec3(.036,.451,.326),vec3(.638,.414,.097),smoothstep(.32,.72,pattern));
+        vec4 tissue=texture(lobes,disc*1.31+vec2(.21,.63)+.059*(tex.rg-.5));
+        vec3 peak=mix(vec3(.111,.212,.159),vec3(.287,.19,.089),smoothstep(.32,.72,pattern));
         float ridge=smoothstep(.08,.94,tissue.b);
-        col=mix(vec3(.062,.097,.066),peak,ridge)*(.49+.45*cells.b+.21*up);
+        col=mix(vec3(.079,.108,.074),peak,ridge)*(.29+.58*cells.b+.19*up);
         float fold=(.64+.26*ridge+.15*grit)*(1.-.68*smoothstep(.59,.93,k));
         col*=fold;occlusion*=fold;
-        glow=.08*col+vec3(.041,1.13,.96)*fold*(.23*ridge+tissue.a)*pulse*(.29+.71*up);
-        dp=dp*.38+vec3(tissue.r-.5,0.,tissue.g-.5)*1.41;
-        gloss=.42;
+        glow=vec3(.064,.81,.74)*fold*(.083*ridge+tissue.a)*pulse*(.31+.69*up);
+        dp=dp*.49+vec3(tissue.r-.5,0.,tissue.g-.5)*1.94;
+        gloss=.58;
     }else{
         float patchiness=.5+.5*sin(p.z*.49+p.x*.39+.84*pattern);
         float lip=0.;
         if(c==3.||c==4.||c==8.){
-            col=c==3.?vec3(.92,.113,.026):(c==4.?vec3(.98,.414,.041):vec3(.466,.049,.274));
+            col=c==3.?vec3(.49,.143,.057):(c==4.?vec3(.509,.276,.098):vec3(.243,.087,.094));
             float folds=sin(37.6991*u+grit*5.6)+.32*cos(75.3982*u);
             float ribs=.5+.5*sin(389.5575*u+folds*3.1+10.*k);
             float ring=.5+.5*cos(k*157.+5.14*folds+tex.b*4.2);
@@ -125,43 +130,45 @@ void fragment(){
             lip=1.-smoothstep(.015,.081,edge);
             col=mix(col*vec3(.26,.094,.19),col,smoothstep(.03,.39,k));
             col*=.36+.21*ribs+.27*ring+.28*up;
-            col+=vec3(.59,.24,.051)*(1.-smoothstep(.071,.17,edge))*ribs;
+            col+=vec3(.241,.124,.068)*(1.-smoothstep(.071,.17,edge))*ribs;
             occlusion*=.49+.51*smoothstep(.02,.47,k);
         }else if(c==5.||c==7.){
-            col=mix(vec3(.311,.009,.044),vec3(.851,.087,.041),patchiness);
+            col=mix(vec3(.136,.029,.013),vec3(.461,.125,.066),patchiness);
             lip=step(6.5,c);
         }else if(c==9.){
             float flute=.5+.5*sin(50.26548*u+4.*k+tex.r*3.);
             lip=1.-smoothstep(.019,.109,abs(k-.56)+.017*flute);
-            col=mix(vec3(.223,.013,.063),vec3(.989,.162,.014),smoothstep(.08,.57,k+.21*patchiness));
+            col=mix(vec3(.124,.037,.043),vec3(.531,.157,.066),smoothstep(.08,.57,k+.21*patchiness));
             col*=(.43+.27*flute+.42*cells.b)*(.076+.924*(1.-smoothstep(.61,.83,k)));
             occlusion*=.34+.66*smoothstep(.0,.28,k)*(1.-smoothstep(.65,.86,k));
         }else if(c==15.){
-            col=mix(vec3(.216,.012,.239),vec3(.091,.463,.511),patchiness)*(.3+.77*k);
+            col=mix(vec3(.211,.086,.104),vec3(.152,.321,.288),patchiness)*(.3+.77*k);
             lip=smoothstep(.51,.76,k);
         }else{
-            col=c==6.?vec3(.827,.147,.094):vec3(.487,.074,.39);
+            col=c==6.?vec3(.517,.21,.129):vec3(.302,.121,.116);
             lip=smoothstep(.57,.93,k);
             col*=.34+.51*k+.29*up;
         }
         float dots=smoothstep(.31,.72,cells.a);
-        col+=vec3(.443,.29,.139)*dots;
-        col=mix(col,c==15.?vec3(.571,1.,.868):vec3(1.,.793,.497),lip*.86);
+        col+=vec3(.153,.106,.074)*dots;
+        col=mix(col,c==15.?vec3(.412,.67,.532):vec3(.769,.598,.372),lip*(.16+.47*dots));
         if(tide.z==2.)col=mix(col,vec3(.024,.353,.306),.79*patchiness*(1.-lip));
         if(tide.z==3.)col=mix(col,vec3(.734,.749,.622),.32+.36*up);
-        if(tide.z==4.)col=mix(col,vec3(.291,.036,.274),.64*(1.-lip));
+        if(tide.z==4.)col=mix(col,vec3(.19,.061,.093),.48*(1.-lip));
         col*=.41+.72*cells.b+.24*dots+.21*wave;
-        vec3 bio=mix(vec3(.032,1.57,1.68),vec3(.87,.19,1.29),patchiness);
-        float polyps=smoothstep(.52,.87,cells.a)*smoothstep(.39,.78,pattern+.15*wave);
-        glow=bio*(.026*up+lip*(.22+.41*pattern)+.37*polyps)*pulse;
+        vec3 bio=mix(vec3(.031,.79,.96),vec3(.097,.41,.58),patchiness);
+        float polyps=smoothstep(.42,.82,cells.a)*smoothstep(.27,.74,pattern+.15*wave);
+        float tissueLight=.039*up+.051*cells.b+lip*(.049+.17*pattern);
+        if(c==5.||c==7.)tissueLight+=.068*patchiness;
+        glow=bio*(tissueLight+.62*polyps)*pulse;
         // Thin growth edges transmit light from behind the plates and fans.
         float through=max(0.,dot(-wn,MAIN_LIGHT_DIRECTION));
-        glow+=col*vec3(.422,.195,.109)*(.38+.44*up+.79*rim+.18*dots+through*(.31+.94*lip))*tide.y;
+        glow+=col*vec3(.264,.137,.081)*(.13+.26*up+.29*rim+.14*dots+through*(.38+.79*lip))*tide.y;
         if(c==15.)glow+=lip*vec3(.052,.271,.246)*pulse;
         dp*=.83;
         gloss=.473;
     }
-    NORMAL=normalize(wn+dp*.84);
+    NORMAL=normalize(wn+(dp-wn*dot(wn,dp))*.79);
     ALBEDO=max(vec3(0.),col);
     ROUGHNESS=clamp(gloss+.21*(tex.a-.5),.24,.97);
     SPECULAR=.29;

@@ -1,4 +1,5 @@
-"""Reef relief, refracted light and two-plane light boxes for the drowned settlements."""
+"""Reef relief, marine fouling, refracted light and the glass/paint atlas."""
+from math import sin, cos, tau
 from random import Random
 from shutil import copyfile
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -6,7 +7,6 @@ import numpy as np
 from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter
 from surface_fields import n, noise, grad, limit, save, out
-from loft import bird
 from harbour import meta
 
 
@@ -81,83 +81,116 @@ def flux():
     save('Flux',np.sqrt(tight/6),np.sqrt(halo/3),.5+.18*band(3,2),.5+.18*band(4,2))
 
 
+def encrust():
+    # One periodic metre-scale sample of calcareous growth. The aperture is
+    # recessed below the six fluted plates, not a white dot on the surface.
+    rnd=np.random.default_rng(427)
+    def field(freq):
+        v=rnd.normal(size=(n,n)).astype('f')
+        v=gaussian_filter(v,freq,mode='wrap')
+        return v/v.std()
+    patch=.54*field(36)+.48*field(11)+.23*field(3)+.13*field(.7)
+    grain=field(.48)
+    foundation=limit(.75*patch+.23)
+    y,x=np.indices((n,n),dtype='f')/n
+    seeds=rnd.random((3300,2))
+    dist,idx=cKDTree(seeds,boxsize=1).query(np.stack((x,y),axis=-1))
+    dx,dy=((np.stack((x,y),axis=-1)-seeds[idx]+.5)%1-.5).transpose(2,0,1)
+    angle=np.arctan2(dy,dx)+idx*2.35
+    d=dist*n/rnd.uniform(2.7,10.8,len(seeds))[idx]*(1+.06*np.sin(6*angle))+.039*grain
+    lip=np.exp(-((d-.42)/.11)**2)
+    shell=limit((1.-d)*1.71)*limit((d-.17)*5.)
+    shell*=.87+.13*np.cos(18*angle)
+    veil=limit(.44+patch+.16*grain)
+    z=.68*foundation+(.81*shell+.23*lip-.31*limit(1-d*3.))*veil+.061*grain+.14*field(1.8)
+    height=gaussian_filter(z,.73,mode='wrap')
+    save('Encrust',.5+.68*grad(height,1),.5+.68*grad(height,0),
+         .38+.29*patch+.058*grain,veil*(shell+.36*lip))
+
+
 def interiors():
     rng=Random(1684)
     atlas=Image.new('RGB',(2048,2048))
     y,x=np.indices((512,512),dtype='f')
     for i in range(8):
-        # Warm practical lights and backlit portholes are independent from
-        # the near silhouettes. The shader shifts only the rear plane.
-        a=1 if i in (2,4,6) else 0
-        im=Image.new('RGB',(512,512))
-        d=ImageDraw.Draw(im)
-        def ink(v,c=a):
-            return (v,0,0) if not c else (0,v,0)
-        d.rectangle((0,0,512,512),ink(81))
-        for j in range(8):
-            u=j*69-14
-            d.rectangle((u,8,u+63,389),ink(rng.randrange(41,93)))
-            d.line((u,0,202+u*.32,146),ink(25),5)
-        d.rounded_rectangle((63,123,454,342),radius=36,fill=ink(149),outline=ink(18),width=14)
-        for u in (191,332):d.line((u,125,u,342),ink(32),8)
-        for v in (99,347,378,467):d.line((0,v,512,v),ink(17),11)
-        for j in range(14):
-            u=rng.randint(12,488);h=rng.randint(14,77)
-            d.rectangle((u,378-h,u+rng.randint(12,63),378),ink(rng.randint(11,43)))
-            d.line((u+3,389,u+12,389),ink(214,1-a),4)
-        d.rounded_rectangle((58,49,464,70),8,fill=ink(255))
-        if i%3==0:
-            for u in (84,217,352,468):
-                d.line((u,18,u,145),ink(23),6)
-                d.ellipse((u-25,144,u+25,188),outline=ink(18),width=6)
-                d.rounded_rectangle((u-52,301,u+43,499),19,fill=ink(19))
-                d.rounded_rectangle((u-43,307,u+36,329),8,fill=ink(91))
+        # R: back wall light. G: fluorescent tube, B: near occluders.
+        back=Image.new('L',(512,512),9)
+        d=ImageDraw.Draw(back)
+        d.rounded_rectangle((58,120,455,364),28,75,17,12)
+        for u in range(70,450,58):
+            d.rectangle((u,125,u+53,359),rng.randrange(48,171))
+            d.line((u,128,270+(u-256)*.37,0),33,5)
+        for v in (133,304,337,374):d.line((0,v,512,v),12,7)
+        for j in range(26):
+            u=rng.randrange(512);v=rng.randrange(275,374)
+            d.rectangle((u,v,u+rng.randrange(5,47),380),rng.randrange(9,58))
+        near=Image.new('L',(512,512));d=ImageDraw.Draw(near)
+        for u in (rng.randrange(21,164),rng.randrange(302,486)):
+            d.line((u,0,u,512),249,rng.randrange(4,14))
+            d.rectangle((u-19,312,u+19,400),229)
+        for j in range(3+i%3):
+            u=rng.randrange(512);v=rng.randrange(46,207)
+            d.arc((u-136,-v,u+83,v),0,180,224,rng.randint(2,6))
+        if i in (0,3,5):
+            for u in (79,236,393):
+                d.line((u,0,u,116),240,6)
+                d.ellipse((u-25,113,u+25,162),outline=248,width=7)
+                d.rounded_rectangle((u-54,322,u+72,557),18,241)
+                d.rounded_rectangle((u-28,334,u+43,346),6,92)
         else:
-            for u in (69,408):
-                d.rounded_rectangle((u-37,175,u+39,356),34,fill=ink(100,1-a),outline=ink(21),width=8)
-                d.rectangle((u-36,316,u+37,365),ink(24))
-                d.line((u,177,u,315),ink(176,1-a),6)
-        light=np.exp(-((x-242-i*11)**2+(y-63)**2)/27933)
-        rgb=np.array(im.filter(ImageFilter.GaussianBlur(2.1)),float)
-        rgb[:,:,a]+=light*85
-        front=Image.new('L',(512,512));d=ImageDraw.Draw(front)
-        if i in (0,3,4,5):
-            for stem in (92,263,408):
-                d.polygon([(stem-51,408),(stem+52,408),(stem+38,495),(stem-42,495)],233)
-                for j in range(11):
-                    u=stem+rng.randint(-124,109);v=rng.randint(147,392)
-                    d.line((stem,414,u,v),212,5)
-                    d.polygon([(u,v+12),(u-19,v-5),(u-11,v-38),(u+9,v-65),(u+16,v-16)],rng.randint(174,249))
-        elif i in (1,7):
-            for u in (118,358):
-                d.line((u,0,u,149),243,6)
-                d.polygon([(u-18,125),(u+21,125),(u+69,183),(u-74,183)],240)
-                d.rounded_rectangle((u-69,317,u+69,519),radius=29,fill=224)
-        else:
-            for j in range(13):
-                u=rng.randint(0,512);v=rng.randint(315,479)
-                d.rectangle((u,v,u+rng.randint(9,83),512),242)
-        d.line((0,454,512,454),246,15)
-        rgb[:,:,2]=np.array(front.filter(ImageFilter.GaussianBlur(1.15)))
+            for j in range(18):
+                u=rng.randrange(500)
+                d.rectangle((u,rng.randrange(272,432),u+rng.randrange(9,78),512),rng.randrange(190,256))
+        u=rng.randint(152,370);v=rng.randint(66,127)
+        cone=np.exp(-((x-u)**2+(y-v)**2)/43022)
+        tube=np.exp(-(np.maximum(0,abs(x-u)-94)**2+(y-v)**2)/39)
+        rgb=np.stack((np.array(back.filter(ImageFilter.GaussianBlur(3)))*(.18+1.23*cone),
+                      255*tube+57*cone**4,np.array(near.filter(ImageFilter.GaussianBlur(1.35)))),axis=-1)
         atlas.paste(Image.fromarray(np.clip(rgb,0,255).astype('uint8')),(i%4*512,i//4*512))
-    for i,(title,caption) in enumerate([('末班车站','NURSERY   /   LAST TRAIN'),('风机墓场','WEST   /   TURBINE HALL'),
-                                        ('白礁医院','EAST   /   WHITE REEF'),('方舟中继','ARK   /   RADIO RELAY')]):
-        d=ImageDraw.Draw(atlas)
-        x=i%2*1024;y=1024+i//2*512
-        cream=(255,0,0);ice=(0,255,0)
-        d.rounded_rectangle((x+14,y+14,x+1009,y+497),45,outline=cream,width=9)
-        d.rounded_rectangle((x+35,y+39,x+261,y+471),33,fill=cream)
-        bird(d,x+146,y+155,164,(0,0,0),-.16)
-        d.text((x+149,y+359),f'0{i+1}',(0,0,0),ImageFont.truetype('bahnschrift.ttf',167),anchor='mm',stroke_width=4)
-        d.text((x+631,y+191),title,cream,ImageFont.truetype('msyhbd.ttc',157),anchor='mm',stroke_width=3)
-        d.line((x+306,y+323,x+961,y+323),ice,8)
-        d.text((x+631,y+392),caption,ice,ImageFont.truetype('bahnschrift.ttf',52),anchor='mm')
+    # Dry transfers, not backlit plates. Leave bridges in the paint for the stencil.
+    number=ImageFont.truetype('bahnschrift.ttf',410)
+    number.set_variation_by_axes([660,78])
+    small=ImageFont.truetype('bahnschrift.ttf',39)
+    for i,code in enumerate(('EMU   481','INTAKE   B','OXY   072','RX   168')):
+        im=Image.new('RGB',(512,512));d=ImageDraw.Draw(im)
+        d.text((256,203),f'0{i+1}',(255,0,0),number,anchor='mm')
+        d.rectangle((0,196,512,206),fill='black')
+        d.text((256,427),code,(218,0,0),small,anchor='mm')
+        atlas.paste(im,(512*i,1024))
+    d=ImageDraw.Draw(atlas)
+    dial=ImageFont.truetype('bahnschrift.ttf',50)
+    d.ellipse((11,1547,501,2037),fill=(248,0,0),outline=(94,0,0),width=11)
+    for j in range(60):
+        a=j*tau/60
+        def hand(r):return (256+sin(a)*r,1792-cos(a)*r)
+        d.line([hand(222),hand(191 if j%5==0 else 208)],'black',11 if j%5==0 else 4)
+        if j%5==0:d.text(hand(150),str(j//5 or 12),'black',dial,anchor='mm')
+    d.line((586,1792,950,1792),(255,0,0),116)
+    d.line((768,1610,768,1974),(255,0,0),116)
+    # Stress fractures spread from the frame. Keep them separate from the
+    # parallax layers; one pane has a second impact with a web of short cracks.
+    for column,u,v,heading in ((2,68,482,2.42),(3,419,117,-.78)):
+        cracks=Image.new('L',(512,512));d=ImageDraw.Draw(cracks)
+        def split(p,a,steps,width):
+            for k in range(steps):
+                a+=rng.uniform(-.23,.23)
+                length=rng.uniform(7,23)
+                q=(p[0]+length*sin(a),p[1]+length*cos(a))
+                d.line([p,q],rng.randint(71,194),width if k<7 else 1)
+                if width>1 and rng.random()<.24:
+                    split(q,a+rng.choice((-1,1))*rng.uniform(.49,1.38),rng.randrange(2,10),width-1)
+                p=q
+        for offset in (-.93,-.33,.08,.83,2.19):
+            split((u,v),heading+offset,rng.randrange(13,33),rng.choice((2,3)))
+        if column==3:
+            for j in range(12):split((u,v),j*tau/12,rng.randrange(2,6),2)
+        atlas.paste(Image.merge('RGB',(cracks,Image.new('L',cracks.size),Image.new('L',cracks.size))),(512*column,1536))
     atlas.save(out/'Afterlight.png')
 
 
 if __name__=='__main__':
-    limestone();lobes();interiors();flux()
-    for key in ('Afterlight','Nacre','Lobes','Flux'):
+    limestone();lobes();interiors();flux();encrust()
+    for key in ('Afterlight','Nacre','Lobes','Flux','Encrust'):
         copyfile(out/'Station.xml',out/f'{key}.xml')
         for path in (out/f'{key}.png',out/f'{key}.xml'):
             if not path.with_suffix(path.suffix+'.meta').exists():meta(path)

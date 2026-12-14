@@ -14,20 +14,34 @@ void vertex(){
     VERTEX.y+=.136*cos(phase)+.243*pulse*max(0.,VERTEX.y);
 }
 void fragment(){
-    float a=atan(body.z,body.x);
-    float r=length(body.xz);
-    float rib=pow(abs(cos(8.*a+.32*sin(17.*r))),24.);
-    float edge=exp(-abs(body.y+.106-.042*cos(16.*a))*63.);
-    float lace=pow(.5+.5*cos(96.*a-7.*r),5.);
-    float fold=.5+.5*cos(r*93.+.56*sin(a*16.));
-    float petal=exp(-abs(r-.17-.158*abs(sin(2.*a)))*44.);
-    float bell=.055+.39*rib+.91*edge+.056*fold+.32*lace*edge+.55*petal;
-    vec3 hue=mix(vec3(.046,.614,.874),vec3(.712,.151,.482),smoothstep(.11,.58,body.y));
-    float d=length(VERTEX-CAMERA_POSITION_WORLD);
+    vec3 view=CAMERA_POSITION_WORLD-VERTEX;
+    float d=length(view);
     float fade=smoothstep(.64,2.97,d)*(1.-smoothstep(15.,32.,d));
-    float impulse=pow(.5+.5*cos(7.2*body.y-elapsed*3.1+3.*a),5.);
-    vec3 silk=mix(vec3(.37,.094,.518),vec3(.091,.571,.716),smoothstep(.32,.55,r));
-    vec3 skirt=silk*(.28+.51*impulse)*smoothstep(-2.67,-.16,body.y);
-    ALBEDO=fade*(.71+.69*pulse)*mix(skirt,hue*bell,smoothstep(-.17,-.085,body.y));
+    float t=UV.y;
+    float impulse=pow(.5+.5*cos(7.2*body.y-elapsed*3.1+3.*body.x),5.);
+    vec3 cyan=vec3(.116,.691,.787);
+    vec3 violet=vec3(.331,.263,.592);
+    vec3 tissue;
+    if(UV.x<1.5){
+        float a=6.2831853*UV.x;
+        float edge=pow(1.-min(1.,abs(dot(normalize(NORMAL),normalize(view)))),3.);
+        float fork=smoothstep(.2,.82,t);
+        float canal=8.*a+.209*sin(19.*t+sin(8.*a));
+        float veins=pow(abs(cos(canal+fork)),91.)+pow(abs(cos(canal-fork)),91.);
+        float margin=exp(-abs(t-.974)*93.);
+        float lace=pow(.5+.5*cos(96.*a-7.*t),5.);
+        float lobe=exp(-abs(length(body.xz)-.163-.143*abs(sin(2.*a)))*52.);
+        vec3 jelly=mix(violet,cyan,smoothstep(.11,.82,t));
+        tissue=jelly*(.045+.194*edge+.136*veins*smoothstep(.12,.32,t)+.34*lobe);
+        tissue+=cyan*(margin*(.72+.33*lace)+.56*lace*smoothstep(.896,.99,t));
+    }else if(UV.x<3.5){
+        float lip=pow(abs(2.*UV.x-5.),4.);
+        float ribs=pow(.5+.5*cos(117.*t+4.8*UV.x),3.);
+        tissue=mix(violet,cyan,.49*lip)*(.134+.31*impulse+.22*lip+.147*ribs)*(1.-t*t);
+    }else{
+        float filament=1.-smoothstep(.16,1.,abs(2.*UV.x-9.));
+        tissue=mix(cyan,violet,t)*(.17+.38*impulse)*filament*(1.-t);
+    }
+    ALBEDO=fade*(.81+.62*pulse)*tissue;
     ALPHA=1.;
 }

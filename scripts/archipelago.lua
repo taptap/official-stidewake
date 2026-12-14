@@ -15,6 +15,10 @@ local V=Vector3
 ---@field screen Node
 ---@field sunshafts Material
 ---@field drift Node
+---@field silt CascadeParticleSystemInstance
+---@field waterLayers Material[]
+---@field well Node
+---@field wellLight Light
 ---@field diver Node
 ---@field subLight Light
 ---@field submix SoundSource

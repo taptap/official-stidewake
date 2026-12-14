@@ -63,14 +63,14 @@ void fragment() {
         vec2 offset=vec2(sin(n*13.971)*17.3,cos(n*9.754)*12.8);
         offset+=vec2(.37*sin(t*.344+n),.33*cos(t*.47+n));
         float amp=.61+.36*cos(t*.47+n*7.);
-        beam+=amp*column(p,v,offset,.21+j*j*1.32,limit);
+        beam+=amp*column(p,v,offset,.24+j*j*1.45,limit);
     }
     for(int i=0;i<12;i++){
         float j=float(i);
         vec2 delta=vec2(.12*sin(2.39*j+.42*t),.088*cos(3.81*j+.39*t));
         vec2 well=i<7?vec2(-4.3,-6.8):vec2(7.1,-10.8);
-        float width=.063+.37*fract(j*.733);
-        beam+=column(p+eye.y*delta,v+ray.y*delta,well,width,limit)*1.64;
+        float width=.049+.33*fract(j*.733);
+        beam+=column(p+eye.y*delta,v+ray.y*delta,well,width,limit)*1.55;
     }
     // A loose layer of sediment drifts just above the bottom. Integrate only
     // the visible segment so the shelf and the observation windows occlude it.
@@ -99,11 +99,11 @@ void fragment() {
     float phase=(1.-g*g)/pow(max(.1,1.+g*g-2.*g*cosTheta),1.5);
     float h=max(0.,-eye.y-.348*limit*ray.y);
     vec3 loss=exp(-vec3(.084,.038,.035)*h*sqrt(1.+dot(slope,slope)));
-    vec3 shaftTint=vec3(.147,.406,.437)*lights.x+vec3(.012,.038,.11)*lights.z;
+    vec3 shaftTint=vec3(.392,.517,.394)*lights.x+vec3(.024,.056,.114)*lights.z;
     vec3 shafts=shaftTint*beam*loss*(.14+.86*ratio*ratio)*(.38+.44*min(3.1,phase));
     shafts*=smoothstep(.65,8.,limit);
-    vec3 lamp=vec3(.007,.021,.026)*haze*lights.y;
-    vec3 sand=vec3(.019,.041,.039)*silt*(.07+.76*lights.x+.33*lights.y);
+    vec3 lamp=vec3(.008,.015,.015)*haze*lights.y;
+    vec3 sand=vec3(.033,.047,.039)*silt*(.07+.78*lights.x+.33*lights.y);
     ALBEDO=shafts*beam_gain+pool+lamp+sand;
     ALPHA=1.0;
 }

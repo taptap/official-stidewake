@@ -3,5 +3,6 @@
     <surfaceshader name="Shaders/BLGL/Salvage.shader" />
     <surfacetexture name="alloy" texture="Surface/Alloy.png" type="Texture2D" />
     <surfacetexture name="scale_map" texture="Surface/Nacre.png" type="Texture2D" />
+    <surfacetexture name="crust" texture="Surface/Encrust.png" type="Texture2D" />
     <surfacetexture name="rooms" texture="Surface/Afterlight.png" type="Texture2D" />
 </material>

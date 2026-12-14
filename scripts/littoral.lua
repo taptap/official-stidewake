@@ -112,8 +112,8 @@ function L.launch(W,b,id)
         L.absorption=O.body:GetMediumAbsorption()
         L.scattering=O.body:GetMediumScattering()
         L.phase=O.body:GetMediumPhaseG()
-        O.body:SetMediumAbsorption(V(.089,.028,.014))
-        O.body:SetMediumScattering(V(.008,.019,.028))
+        O.body:SetMediumAbsorption(V(.076,.029,.023))
+        O.body:SetMediumScattering(V(.012,.026,.024))
         O.body:SetMediumPhaseG(.68)
     end
     if not L.root then habitat(W) end

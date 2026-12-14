@@ -3,5 +3,6 @@
     <surfaceshader name="Shaders/BLGL/Littoral.shader" />
     <surfacetexture name="mineral" texture="Surface/Coralline.png" type="Texture2D" />
     <surfacetexture name="nacre" texture="Surface/Nacre.png" type="Texture2D" />
+    <surfacetexture name="crust" texture="Surface/Encrust.png" type="Texture2D" />
     <surfacetexture name="lobes" texture="Surface/Lobes.png" type="Texture2D" />
 </material>

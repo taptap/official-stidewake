@@ -2,7 +2,7 @@
 local W,A,V=require("archipelago"),require("atmosphere"),Vector3
 local B={}
 -- Buoy, eye XYZ, target XYZ, vertical FOV, hour, animation time, optional lamp (0 = off).
----@type number[][]
+---@type [integer,number,number,number,number,number,number,number,number,number,integer?][]
 local shots={
     {1,-10,-17,-22,1,-20.7,0,56,15.45,4.3},
     {1,4,-24.8,-16.85,-.7,-20.5,.0,63,14.12,7.7},
@@ -37,8 +37,21 @@ local shots={
     {1,-6.2,-17.12,-14.73,1.1,-19.3,-1.2,51,18.14,9.03},
     {3,6.47,-20.13,-18.7,-2.1,-19.51,0,57,13.4,7.43},
     {1,-2.75,-22.8,-14.9,-2.11,-27.3,-7.,64,13.2,3.8,0},
-    {1,1.91,-24.29,-13.69,6.6,-24.59,-11.18,50.16,23,10.9,0}}
+    {1,1.91,-24.29,-13.69,6.6,-24.59,-11.18,50.16,23,10.9,0},
+    -- Oblique detail passes: glass, clock, intake, sunroom, receiver and breach.
+    {1,2.44,-23.85,-7.26,-2.34,-22.53,-2.71,45,13.85,6.62},
+    {1,-4.2,-19.27,-8.62,-8.07,-18.26,-3.56,41,14.1,6.7},
+    {2,-.07,-25.31,-10.81,-4.88,-22.39,-2.41,53,14.32,5.4},
+    {3,-4.37,-23.28,-12.23,.98,-20.71,-2.81,54,14.87,13.24},
+    {4,2.42,-21.77,-14.2,-1.6,-19.39,.78,51,14.77,2.68},
+    {1,3.38,-23.86,-6.18,4.17,-23.18,-.5,49,14.1,8.34}}
 B.shots=shots
+---@type [integer,string][]
+B.views={{2,"末班车站   /   断轨"},{25,"座头鲸   /   洄游"},{22,"风机墓场   /   锈环"},
+    {32,"白礁医院   /   温室"},{23,"方舟中继   /   肋骨"},{8,"潮间礁   /   珊瑚庭"},
+    {9,"夜潜   /   冷光"},{31,"末班车站   /   蓝流"},{35,"末班车站   /   舷窗"},
+    {36,"末班车站   /   停摆"},{37,"风机墓场   /   断叶"},{38,"白礁医院   /   穹顶"},
+    {39,"方舟中继   /   天线"},{40,"末班车站   /   空座"}}
 local function place(g,v,t,dark)
     local b=W.sites[v[1]]
     local o=V(b.x,0,b.z)
@@ -52,6 +65,7 @@ end
 local comparisons={
     {"focuswater",shots[33]},
     {"searchlight",shots[8]}, {"shaftdepth",shots[2]}, {"absorption",shots[5]},
+    {"suspension",shots[2]}, {"plankton",shots[34]},
     {"shafts",{1,-12,-15.8,-20.1,1,-20.87,0,54,17.8,3.8}}}
 local function pairsAtSea(r,g,i)
     local j=(i-1)//90+1
@@ -66,7 +80,9 @@ local function pairsAtSea(r,g,i)
     W.sunshafts:SetShaderParameter("focus_gain",focus)
     W.sunshafts:SetShaderParameter("beam_gain",Variant(key=="shaftdepth" and not on and 0. or 1.))
     place(g,v,v[10],key=="searchlight" and not on)
-    if key=="shafts" and not on then W.screen.enabled=false;W.drift.enabled=false end
+    if key=="suspension" then W.silt:GetNode().enabled=on end
+    if key=="plankton" then W.drift:GetComponent("StaticModel").enabled=on end
+    if key=="shafts" and not on then W.screen.enabled=false;W.drift:SetDeepEnabled(false) end
     if key=="absorption" then
         if frames==0 then
             r.absorption=O.body:GetMediumAbsorption()
@@ -83,10 +99,11 @@ end
 ---@type [integer,integer,number,number,number,number][]
 local sequence={
     {2,78,-1.08,.34,1.17,6.11},
-    {25,108,-2.18,-1.3,-.97,5.57},
-    {22,64,1.57,.65,1.75,7.32},
-    {32,64,-1.11,-.75,1.64,5.91},
-    {23,64,1.18,.89,.94,2.43},
+    {25,76,-1.73,-.83,-.76,6.38},
+    {35,56,-.94,.19,.36,5.91},
+    {37,58,1.47,.48,.92,4.33},
+    {38,58,-1.11,-.75,1.64,12.11},
+    {39,52,1.18,.89,.94,2.03},
     {33,84,1.61,-.89,1.12,2.17},
     -- Continue the same dolly across the cut from sunlit reef to night dive.
     {8,54,.67,-.09,.68,8.45},
@@ -122,15 +139,28 @@ local function trial(r,g,i)
     if i==1 then
         assert(g.mode=="photo" and not g.path and g.photo.reefIndex==1 and g.showOnly)
     end
-    if i<=8*22 then
+    local launch=#B.views*22+1
+    if i<launch then
         local phase=(i-1)%22
         local index=1+(i-1)//22
-        g:step(.02,{reef=phase==0 and i>1,lamp=phase==6 or phase==11})
+        local previous=g.photo.seaTime
+        g:step(.02,{reef=phase==0 and i>1,lamp=phase==6 or phase==11,
+            still=phase==2 or phase==5,toggle=phase==13 or phase==16})
         assert(g.photo.reefIndex==index)
         assert((not not g.photo.proxy.dive.dark)==(phase>=6 and phase<11))
+        if phase>=2 and phase<5 then assert(previous==g.photo.seaTime) end
+        local visible=phase<13 or phase>=16
+        assert(W.screen.enabled==visible and W.drift.enabled==visible and W.silt:GetNode().enabled==visible)
+        for _,mat in ipairs(W.waterLayers) do
+            assert(math.abs(mat:GetShaderParameter("elapsed"):GetFloat()-g.photo.seaTime)<.0001)
+            assert(mat:GetShaderParameter("lights"):GetVector4().y==(g.photo.proxy.dive.dark and 0 or 1))
+        end
         if phase==21 then
             assert(renderer:GetViewport(0):GetWaterState():IsUnderwater())
+            assert(W.well.enabled and W.wellLight.castShadows)
+            assert(g.photo.proxy.dive.index==shots[B.views[index][1]][1])
             assert(W.submix.gain>.1)
+            assert(W.silt:GetNumActiveParticles()>0)
             local coast=require("littoral")
             ---@param node Node
             local function checkTide(node,tag)
@@ -144,18 +174,26 @@ local function trial(r,g,i)
             checkTide(coast.mantas[1],1)
             checkTide(coast.annex[coast.index],coast.index)
             print("TIDE subview",index,g.photo.proxy.dive.index)
-            if index==1 or index==2 then r:capture("deepview"..index) end
+            r:capture("deepview"..index)
         end
         return
     end
-    if i==177 then
+    if i==launch then
         g:step(.02,{photo=true})
-        assert(g.mode=="play" and not g.path and not require("littoral").root.enabled)
+        assert(g.mode=="play" and not g.path and not require("littoral").root.enabled and not W.well.enabled)
         g:reset();g:guide()
     end
-    local j=1+(i-177)//234
-    local f=(i-177)%234
+    local j=1+(i-launch)//234
+    local f=(i-launch)%234
     if j>4 then
+        -- Check the presented frame too: a disabled emitter must not leave a parcel above water.
+        if f>0 then
+            if f<12 then g:step(.04,{});return end
+            assert(not renderer:GetViewport(0):GetWaterState():IsUnderwater() and not W.silt:GetNode().enabled)
+            r:capture("resurface1")
+            print("TIDE seacheck complete",g.archive,i)
+            engine:Exit();return
+        end
         assert(g.archive==15)
         local body=require("ocean").body
         local absorption,scattering,phase=body:GetMediumAbsorption(),body:GetMediumScattering(),body:GetMediumPhaseG()
@@ -166,12 +204,12 @@ local function trial(r,g,i)
         assert(W.cam.position.y<0 and rain:GetShaderParameter("rain_level"):GetFloat()==0)
         assert(body:GetMediumAbsorption().x>absorption.x)
         g.dive.life=.01;g:step(.04,{})
-        assert(g.mode=="play" and not W.diver.enabled and W.submix.gain==0)
+        assert(g.mode=="play" and not W.diver.enabled and not W.well.enabled and W.submix.gain==0)
         assert(W.cam.position.y>0 and rain:GetShaderParameter("rain_level"):GetFloat()>0)
         assert(body:GetMediumAbsorption():Equals(absorption) and body:GetMediumScattering():Equals(scattering))
         assert(body:GetMediumPhaseG()==phase and not W.screen.enabled and not W.drift.enabled)
-        print("TIDE seacheck complete",g.archive,i)
-        engine:Exit();return
+        assert(not W.silt:GetNode().enabled)
+        return
     end
     local b=W.sites[j]
     if f==0 then
@@ -192,6 +230,7 @@ local function trial(r,g,i)
         if f==128 then
             local s=renderer:GetViewport(0):GetWaterState()
             assert(s:IsValid() and s:IsUnderwater() and q.range<16 and s:GetImmersionDepth()>17)
+            assert(W.silt:GetNode().enabled and W.silt:GetNumActiveParticles()>0)
             print("TIDE watercheck",j,q.range,s:GetImmersionDepth(),r.speeds[4],r.speeds[52],r.speeds[83],r.speeds[87],r.speeds[123])
             assert(r.speeds[4]<r.speeds[52] and r.speeds[83]>r.speeds[87] and r.speeds[87]>r.speeds[123])
         end
@@ -205,6 +244,7 @@ local function trial(r,g,i)
             r:capture("rov"..j)
         end
         if f==178 then assert(W.subLight.brightness==0) end
+        if f==186 then r:capture("dark"..j) end
         if f==199 then assert(W.subLight.brightness>0) end
         if f==208 then assert((g.archive & (1<<(j-1)))~=0);r:capture("logbook"..j) end
         if f==221 then

@@ -12,6 +12,13 @@ def start(seed):
     R=random.Random(seed);r=R.uniform;pick=R.choice
 def finish(name,mat='Reef'):
     vs=np.asarray(m.vertices,dtype='f')
+    if mat=='Salvage':
+        # Glazing, stencils and blades retain their authored V. The other
+        # finishes use this channel for sky visibility underneath the wreck.
+        from occlusion import bake
+        bake(m,40)
+        for col,indices in m.groups.items():
+            if col<20 and col!=11:vs[indices,7]=m.vertices[indices,6]
     groups=[]
     for col,indices in m.groups.items():
         ix=np.array(indices)
@@ -137,48 +144,58 @@ def branch(p,a,s,n,c):
         branch(mid,a+r(1.17,2.72),s*r(.59,.81),n-1,c)
         branch(fork,a-r(.82,2.17),s*r(.56,.77),n-1,c)
 def fan(p,h,a):
-    # Successive generations divide and reconnect, forming open lacework.
+    # Trace each growing tip back to a nearby older branch. Thicken branches
+    # in proportion to the number of tips they support, not their height.
     root=pt(p,a,.016*h,.226*h,0)
     tube([p,pt(p,a,-.036*h,.144*h,0),root],[.071*h,.045*h,.037*h],5,7)
-    parent=[root]
     phase=r(0,tau)
-    for row,count in enumerate((6,9,14,19,24,30,35,42,46,51,54,59,64,71,74,79)):
-        points=[]
-        v=(row+1)/16
-        for j in range(count):
-            u=(2*j/(count-1)-1)*1.32+r(-.37,.37)/count
-            l=v*(.754+.076*sin(7*u+phase)+.041*cos(13*u)+r(-.019,.019))
-            bend=u+.124*sin(5*v+2*u+phase)+.032*sin(12*v+4*u)
-            x=l*sin(bend)+.066*v*v
-            y=l*cos(bend)+.087*v
-            q=pt(root,a,h*x,h*y,h*(.064*sin(13*x+4*y)*v+.17*x*x))
-            b=parent[round(j*(len(parent)-1)/(count-1))]
-            w=h*(.0047+.014*(1-v)**3)*r(.81,1.26)
-            m.beam(b,q,w,5,5,w*.91)
-            if j and row>1 and r(0,1)<.61:
-                m.beam(points[-1],q,w*.68,5,3,w*.55)
-            if row>=9 and r(0,1)<.47:
-                bud=pt(q,a,h*.017*sin(u+.39),h*r(.009,.028),h*.009)
-                m.beam(q,bud,.0037*h,5,4,.0031*h)
-                m.sphere(bud,(.006*h,.008*h,.006*h),7,5,3)
-            points.append(q)
-        parent=points
+    sites=[(0.,0.)]
+    for i in range(38):
+        for j in range(-30,31):
+            x=(j+r(-.44,.44))*.024
+            y=(i+r(.11,.96))*.024
+            u=atan2(x,y)
+            edge=.743+.077*sin(7*u+phase)+.059*cos(13*u)+.031*sin(29*u+phase)
+            if abs(u)<1.37 and x*x+y*y<edge**2 and r(0,1)>.18:sites.append((x,y))
+    xy=np.asarray(sorted(sites,key=lambda v:v[0]**2+v[1]**2))
+    radius=np.linalg.norm(xy,axis=1)
+    joints=[]
+    for x,y in xy:
+        lean=.129*y*y+.021*sin(15*y+phase+4*x)*y
+        joints.append(pt(root,a,h*(x+lean),h*(y+.19*x*x),h*(.067*sin(13*x+4*y)*y+.17*x*x)))
+    weight=np.ones(len(xy))
+    for i in range(len(xy)-1,0,-1):
+        x,y=xy[i]
+        dx,dy=(xy[i]-xy[:i]).T
+        distance=np.hypot(dx,dy)
+        cost=distance+.62*abs(dx*y-dy*x)/radius[i]-.57*(radius[i]-radius[:i])
+        j=cost.argmin()
+        weight[j]+=weight[i]
+        w=h*(.00163+.00142*weight[i]**.41)
+        m.beam(joints[j],joints[i],w*1.12,5,5,w)
+        # Fuse occasional neighbouring tips, leaving open water between lobes.
+        if r(0,1)<.32 and i>1:
+            distance[j]=1
+            k=distance.argmin()
+            if distance[k]<.038:m.beam(joints[k],joints[i],.0022*h,5,4)
+        if weight[i]==1 and r(0,1)<.59:
+            m.sphere(joints[i],(.0046*h,.0056*h,.0046*h),7,5,3)
 
 def brain(p,size,phase):
     # A broad foot under the crown joins the limestone even on a sloping shelf.
     rows=[]
-    for j in range(13):
-        t=j/12
+    for j in range(19):
+        t=j/18
         row=[]
-        for i in range(32):
-            u=i*tau/32
-            fold=.063*sin(4*u+phase)+.047*cos(7*u-3*t)+.097*sin(2*u+phase)
-            radius=size*(.0001+sin(t*2.59))*(1.+fold*t)
-            y=size*(.774*cos(t*2.52)+t*fold+.066*sin(u+phase)*t)
-            row.append(add(p,(radius*sin(u),y,.91*radius*cos(u))))
+        for i in range(48):
+            u=i*tau/48
+            fold=.101*sin(4*u+phase)+.071*cos(7*u-3*t)+.116*sin(2*u+phase)
+            radius=size*(.0001+sin(t*2.34))*(1.+fold*t+.023*cos(13*u+5*t)*t)
+            y=size*(.685*cos(t*2.52)+t*fold+.14*sin(u+phase)*t)
+            row.append(add(p,(radius*sin(u),y,.85*radius*cos(u))))
         rows.append(row+[row[0]])
     ribbon(rows,17,False,True)
-    m.polygon(rows[-1][-2::-1],17,[(0,1)]*32,(0,-1,0))
+    m.polygon(rows[-1][-2::-1],17,[(0,1)]*48,(0,-1,0))
 
 def anemone(p,s):
     m.sphere(p,(s*.37,s*.14,s*.34),8,12,5)
@@ -303,7 +320,7 @@ def landmark(k):
                 frond(add(q,(0,-.72,0)),r(-4,-.84),.198,x,11)
             for j in range(2):
                 q=add(p,(j*1.29-.74,-.12,-1.26))
-                T(q,add(q,(.7,.04,0)),.134,9 if i%4 else 3)
+                T(q,add(q,(.7,.04,0)),.134,13 if i%4 else 3)
     elif k==1:
         for j in range(3):
             z=j*3.
@@ -317,7 +334,7 @@ def landmark(k):
                     T(points[i],add(points[i],(0,0,6)),.242,12,7)
                     if i%5:
                         m.face(ring(a,11.3,0),ring(b,11.3,0),ring(b,11.3,5.99),ring(a,11.3,5.99),5 if i%8<4 else 2)
-                    T(ring(a,10.59,-.431),ring(b,10.59,-.431),.102,9 if i%6<3 else 3,7)
+                    T(ring(a,10.59,-.431),ring(b,10.59,-.431),.102,13 if i%6<3 else 3,7)
                     T(ring(a,10.52,-.034),ring(a,11.79,-.034),.191,3)
                     if i%4==0:frond(points[i],-r(1.63,5.48),.25,a,11)
         for j in range(7):
@@ -348,7 +365,7 @@ def landmark(k):
                     T(q,panel(a,v),.175,7)
                     if (i*15+j*7)%11<6:
                         m.face(q,panel(a,v),panel(a+pi/12,v),panel(a+pi/12,t),8)
-                    if i==1 or i==4:T(q,panel(a+pi/12,t),.231,14 if j%4 else 3)
+                    if i==1 or i==4:T(q,panel(a+pi/12,t),.231,6 if j%4 else 3)
                 if i==0 and j%2==0:
                     T(q,(q[0],-.64,q[2]),.65,12,9)
                     for l in range(4):table(add(q,(0,-l*1.36,0)),1.44,.47,7)
@@ -356,7 +373,7 @@ def landmark(k):
         T((0,.48,0),(0,18.83,0),.975,12,9)
         for j in range(5):
             p=(0,2.27+2.84*j,0)
-            table(p,7-j,.49,14)
+            table(p,7-j,.49,6)
     else:
         for i in range(15):
             x=(i-7)*2.33;size=16.9-.021*x*x
@@ -370,7 +387,7 @@ def landmark(k):
                         T(prev,p,.364,12,8)
                         if i<14 and (j<6 or (i+2*j)%7<2):
                             m.face(prev,p,add(p,(2.33,0,0)),add(prev,(2.33,0,0)),2 if j!=5 else 4)
-                        if j==7:T(prev,p,.386,9 if i%3==0 else 3)
+                        if j==7:T(prev,p,.386,13 if i%3==0 else 3)
                     if i!=14 and j in [3,6,9]:T(p,add(p,(2.34,0,.0)),.177,13)
                     prev=p
                 if i%2==0:frond(prev,-r(2,6),.26,x,11)
@@ -402,16 +419,22 @@ def shoal():
         v=r(.45,1.14)
         x,y,z=r(-1.98,1.96),r(-1.03,1.07),r(-3.6,3.74)
         def p(a,b,c):return(x+a*v,y+b*v,z+c*v)
-        a=22 if i%4 else 24
+        deep=i%5==0
+        height=.098 if deep else .071
         rows=[]
-        for w,s in [(-.259,.163),(-.21,.29),(-.121,.63),(-.032,.94),(.063,1),(.142,.84),(.206,.396),(.239,.047)]:
-            rows.append([p(.052*cos(t*tau/12)*s,(.103 if a==22 else .132)*sin(t*tau/12)*s,w) for t in range(13)])
-        ribbon(rows,a,True,True)
-        m.polygon([p(0,.061,-.116),p(0,.16,-.132),p(0,.158,.025),p(0,.071,.123)],a)
+        for w,s in [(-.257,.12),(-.22,.16),(-.168,.313),(-.1,.571),(-.028,.85),(.043,.986),
+                    (.093,1),(.143,.83),(.19,.536),(.219,.279),(.237,.037)]:
+            rows.append([p(.043*cos(t*tau/16)*s,height*sin(t*tau/16)*s-.009*s,w) for t in range(17)])
+        ribbon(rows,24 if deep else 22,True,True)
+        # Swept dorsal, paired pectorals and a fork with a narrow peduncle.
+        ribbon([[p(0,height*k,u),p(.005,height*t,b)] for u,k,b,t in
+                ((.084,.82,.016,1.44),(.042,.76,-.01,1.26),(-.027,.62,-.05,.97),(-.101,.39,-.141,.52))],25)
         for side in [-1,1]:
-            m.polygon([p(0,0,-.213),p(0,side*.134,-.358),p(.01,side*.087,-.356),p(0,0,-.29)],24)
-            m.polygon([p(.031*side,-.02,.103),p(.102*side,-.059,-.034),p(.066*side,-.02,-.07)],24)
-            m.sphere(p(side*.042,.022,.143),(.012*v,.021*v,.021*v),20,8,5)
+            ribbon([[p(0,side*.009*t,-.231-.018*t),p(.005*t,side*b,u)] for t,b,u in
+                    ((0,0,-.286),(.33,.025,-.306),(.65,.047,-.34),(.92,.079,-.363),(1.,.092,-.367))],25)
+            m.polygon([p(.039*side,-.01,.105),p(.081*side,-.037,-.026),p(.053*side,-.037,.048)],25)
+            m.sphere(p(side*.034,.012,.157),(.006*v,.015*v,.015*v),23,9,6)
+            m.sphere(p(side*.037,.012,.159),(.005*v,.01*v,.01*v),20,9,6)
         for j in range(start_index,len(m.vertices)):
             vertex=m.vertices[j]
             # The school shares a draw call. Preserve local coordinates for

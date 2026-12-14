@@ -4,9 +4,9 @@
 
 ## 海底四站 · 深蓝裂谷
 - 从 GitHub 下载时，请先安装 Git LFS，再克隆仓库。已克隆可运行 `git lfs pull` 获取演示视频和 GLB 美术源文件。Windows 启动前请确认 `Play.ps1` 中的 `$versions` 指向本机 UrhoX Editor 的 `versions` 目录。
-- 直接看海底，双击 **Deep.cmd**。默认从末班车站进入水下摄影，不读写存档。按 **U** 在八个机位间轮换，第二个可以看座头鲸。按住右键环视，WASD 移动，E/Q 升降，滚轮变焦，H 隐藏界面，L 开关灯，F4 换时刻。F1 退出到无存档航行。
+- 直接看海底，双击 **Deep.cmd**。默认从末班车站进入水下摄影，不读写存档。按 **U** 在 14 个机位间轮换，第二个看座头鲸，最后六个近看车窗、旧钟、风机、温室、天线和空座。按住右键环视，WASD 移动，E/Q 升降，滚轮变焦，H 隐藏界面，L 开关灯，F4 换时刻。F1 退出到无存档航行。
 - 玩救援，双击 **Play.cmd**。到信标 38 米内按 F 下潜。C 下沉，空格上浮，WS 前后，AD 转向。距救生舱 16 米内按 E 取日志，F 回收。四站分别记进度。
-- [30 秒水下实机](docs/Deep.mp4) · [车站改前改后](docs/DeepCompare.jpg) · [四站日志实机](docs/DeepStations.jpg) · [潜航技术和实测](docs/深蓝裂谷.md)。本轮片头也已更换水下机位，含闪电。
+- [沉没遗址 · 30 秒实机](docs/Undertide.mp4) · [车站同机位对比（上旧下新）](docs/Undertide-Compare.jpg) · [四站驾驶视角](docs/Undertide-Pilot.jpg) · [潜航操作与制作说明](docs/深蓝裂谷.md)。
 
 ## 人物与旧岸重制
 [两位主角的同机位对照](docs/CastCompare.jpg) 左旧右新。[港口追船对照](docs/HarborCompare.jpg) 上旧下新。两组都取自 UrhoX Runtime。看[实际驾驶](docs/helm.png)、[桥下溢流](docs/cut4.png)、[林澈听筒近景](docs/act3.png)、[乔岚回应](docs/act2.png)。工程目录与存档路径都保持原样。

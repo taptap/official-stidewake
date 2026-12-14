@@ -81,20 +81,29 @@ void fragment(){
     }else{
         float h=fract(UV.x)*2.-.5;
         float f=fract(UV.y);
-        float stripe=.5+.5*cos(f*27.+h*4.+1.2);
-        float iridescence=pow(1.-clamp(abs(dot(normalize(NORMAL),v)),0.,1.),1.39);
-        if(UV.x>21.){
-            vec3 back=UV.x<23.?vec3(.013,.103,.171):vec3(.932,.218,.008);
-            vec3 belly=UV.x<23.?vec3(.669,.823,.719):vec3(1.,.634,.063);
-            col=mix(belly,back,smoothstep(-.037,.081,h));
-            col*=1.-.73*pow(stripe,4.)*step(10.,UV.y)*smoothstep(-.087,-.019,h);
-            // Reflective flank scales flash as the fish turns in the swell.
-            vec3 scaleNormal=normalize(NORMAL+vec3(.082*tailBeat,.28,.12*tailBeat));
-            float flash=pow(max(0.,dot(reflect(-v,scaleNormal),MAIN_LIGHT_DIRECTION)),14.);
-            float band=(1.-smoothstep(.003,.016,abs(h+.013*sin(f*4.))))*smoothstep(.09,.32,f);
-            vec3 pearl=mix(vec3(.23,.97,.82),vec3(.25,.43,1.),iridescence);
-            col+=vec3(.137,.28,.385)*iridescence+pearl*.49*band;
-            glint=pearl*(1.65*flash+.63*band*(.54+.46*tailBeat));
+        float part=floor(UV.x);
+        if(part==23.)col=vec3(.418,.326,.114);
+        if(part==25.){
+            float rays=.5+.5*cos(218.*f+352.*abs(h));
+            col=mix(vec3(.049,.082,.071),vec3(.279,.237,.12),rays);
+        }
+        if(part==22.||part==24.){
+            float scale=texture(skin,vec2(f,3.8*h)).g;
+            float lateral=h+.009-.014*sin(f*5.);
+            float back=smoothstep(-.012,.038,lateral+.013*(scale-.5));
+            vec3 dorsal=part==22.?vec3(.019,.083,.107):vec3(.161,.126,.056);
+            col=mix(vec3(.514,.593,.53),dorsal,back)*(.62+.71*scale);
+            // The operculum curves back towards the belly, ahead of the lateral line.
+            float gill=1.-smoothstep(.002,.016,abs(f-.23+17.*h*h));
+            col*=1.-.61*gill*(1.-smoothstep(.031,.051,abs(h)));
+            float band=(1.-smoothstep(.002,.009,abs(lateral)))*smoothstep(.19,.27,f);
+            float bars=.5+.5*sin(f*76.+h*14.+3.*scale);
+            col*=1.-.32*bars*bars*back*smoothstep(.18,.31,f);
+            vec3 pearl=mix(vec3(.28,.62,.69),vec3(.613,.493,.224),step(24.,part));
+            col+=pearl*(.52*band+.18*edge);
+            vec3 scaleNormal=normalize(NORMAL+vec3(.082*tailBeat,.16,.12*tailBeat));
+            float flash=pow(max(0.,dot(reflect(-v,scaleNormal),MAIN_LIGHT_DIRECTION)),19.);
+            glint=pearl*(2.02*flash+.24*band*(.54+.46*tailBeat));
         }
     }
     ALBEDO=col;

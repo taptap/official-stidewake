@@ -15,14 +15,18 @@ local views={
     {"云海与断环",V(-2,2.5,117),V(-16,100,369),59,15.84,0,physical=true},
     {"潮汐发电机",V(-155,7.9,242),V(-132,16,288),47,17.36,0,dynamo=true},
     {"海上幼林",V(-29,9,11),V(-38,7.3,26),36,17.21,0,seed=true}}
--- Dedicated marine presets share the same paired cameras as the review capture.
-local marineViews={{2,"末班车站   /   灯海"},{25,"座头鲸   /   洄游"},{22,"风机墓场   /   锈环"},
-    {32,"白礁医院   /   温室"},{23,"方舟中继   /   肋骨"},{8,"潮间礁   /   珊瑚庭"},{9,"夜潜   /   冷光"},{31,"末班车站   /   蓝流"}}
+---@param eye Vector3
+---@param focus Vector3
+local function angles(eye,focus)
+    local d=(focus-eye):Normalized()
+    return math.deg(math.atan(d.x,d.z)),-math.deg(math.asin(d.y))
+end
 local function seaView(p)
-    local i=1+(p.reefIndex or 0)%#marineViews
+    local marine=require("bathyscope")
+    local i=1+(p.reefIndex or 0)%#marine.views
     p.reefIndex=i
-    local row=marineViews[i]
-    local v=require("bathyscope").shots[row[1]]
+    local row=marine.views[i]
+    local v=marine.shots[row[1]]
     local b=W.sites[v[1]]
     local o=V(b.x,0,b.z)
     p.index=7;p.name=row[2]
@@ -31,10 +35,12 @@ local function seaView(p)
     local g=p.proxy
     g.mode="dive";g.dive={index=v[1]};g.speed=0;g.submerged=true
     g.x=b.x+22;g.z=b.z+11;g.chapter=0;g.seed=0
-    local d=(p.focus-p.eye):Normalized()
-    p.yaw=math.deg(math.atan(d.x,d.z));p.pitch=-math.deg(math.asin(d.y))
+    p.yaw,p.pitch=angles(p.eye,p.focus)
     p.seaTime=v[10]-(i==2 and 2.061 or 0)
 end
+---@type number[]
+local hours={5.85,7.13,12,17.41,18.29,23}
+---@type [string,string,integer][]
 M.features={
     {"portrait","人像主光与轮廓光",5},{"focus","人物景深",6},{"mist","体积雾与空气透视",2},
     {"foam","船尾水花与泡沫",1},{"cloud","原生体积云",8},{"shafts","水下光柱与微粒",7},
@@ -64,8 +70,7 @@ local function preset(p,i)
     p.native=v.physical or false;p.rain=0;p.damp=nil;p.actor=v.actor;p.still=false
     local g=p.proxy;g.speed=v[6];g.mode=v.dive and "dive" or "play";g.dive={index=1}
     g.submerged=v.dive or false;g.chapter=v.dynamo and 3 or 0;g.seed=v.seed and 1 or 0
-    local d=(p.focus-p.eye):Normalized()
-    p.yaw=math.deg(math.atan(d.x,d.z));p.pitch=-math.deg(math.asin(d.y))
+    p.yaw,p.pitch=angles(p.eye,p.focus)
 end
 local function draw(p,dt,time)
     local z=A.zone;local off=p.disabled;local g=p.proxy
@@ -91,7 +96,7 @@ local function draw(p,dt,time)
         if off.focus then W.dof.enabled=false end
     end
     if off.mist then W.veil.enabled=false end
-    if off.shafts then W.screen.enabled=false;W.drift.enabled=false end
+    if off.shafts then W.screen.enabled=false;W.drift:SetDeepEnabled(false) end
 end
 function M.enter(g)
     local p=new();g.photo=p;p.back={A.tod,A.weather,A.weatherTarget,A.wet,g.hide,W.eye.fov}
@@ -125,8 +130,8 @@ function M.frame(g,dt,k)
     end
     if k.still then p.still=not p.still end
     if k.hour then
-        p.hour=1+(p.hour or 0)%6
-        p.tod=({5.85,7.13,12,17.41,18.29,23})[p.hour]
+        p.hour=1+(p.hour or 0)%#hours
+        p.tod=hours[p.hour]
     end
     if k.weather then p.rain=(p.rain>.73 and 0 or p.rain>.13 and .93 or .46);p.damp=nil;if p.rain>.9 then A.strike() end end
     p.fov=math.min(93,math.max(18,p.fov-(k.wheel or 0)*2))

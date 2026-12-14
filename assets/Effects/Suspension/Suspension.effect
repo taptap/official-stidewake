@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ParticleSystem version="2" useFixedRelativeBoundingBox="true">
+    <FixedRelativeBoundingBox min="-9 -9 -9" max="9 9 9"/>
+    <Emitter emitterName="Silt">
+        <Required material="Effects/Suspension/Suspension.material" useLocalSpace="true"
+                  emitterLoops="1" maxDrawCount="1920" killOnDeactivate="true"/>
+        <Spawn>
+            <Rate type="Constant" constant="0"/>
+            <BurstList><Burst count="1920" time="0"/></BurstList>
+        </Spawn>
+        <Modules>
+            <!-- A fixed parcel of water: current, settling and focus use the same clock as the reef. -->
+            <Module type="Lifetime"><Lifetime type="Constant" constant="0"/></Module>
+            <Module type="ParameterDynamic_Seeded">
+                <RandomSeedInfo randomSeeds="37491"/>
+                <DynamicParam index="0" spawnTimeOnly="true"><ParamValue type="Uniform" min="0" max="1"/></DynamicParam>
+                <DynamicParam index="1" spawnTimeOnly="true"><ParamValue type="Uniform" min="0" max="1"/></DynamicParam>
+                <DynamicParam index="2" spawnTimeOnly="true"><ParamValue type="Uniform" min="0" max="1"/></DynamicParam>
+                <DynamicParam index="3" spawnTimeOnly="true"><ParamValue type="Uniform" min="0" max="1"/></DynamicParam>
+            </Module>
+        </Modules>
+    </Emitter>
+    <Emitter emitterName="Diatoms">
+        <Required material="Effects/Suspension/Suspension.material" useLocalSpace="true"
+                  emitterLoops="1" maxDrawCount="1920" killOnDeactivate="true"/>
+        <Spawn>
+            <Rate type="Constant" constant="0"/>
+            <BurstList><Burst count="1920" time="0"/></BurstList>
+        </Spawn>
+        <Modules>
+            <Module type="Lifetime"><Lifetime type="Constant" constant="0"/></Module>
+            <Module type="ParameterDynamic_Seeded">
+                <RandomSeedInfo randomSeeds="8430"/>
+                <DynamicParam index="0" spawnTimeOnly="true"><ParamValue type="Uniform" min="0" max="1"/></DynamicParam>
+                <DynamicParam index="1" spawnTimeOnly="true"><ParamValue type="Uniform" min="0" max="1"/></DynamicParam>
+                <DynamicParam index="2" spawnTimeOnly="true"><ParamValue type="Uniform" min="0" max="1"/></DynamicParam>
+                <DynamicParam index="3" spawnTimeOnly="true"><ParamValue type="Uniform" min="1" max="2"/></DynamicParam>
+            </Module>
+        </Modules>
+    </Emitter>
+</ParticleSystem>

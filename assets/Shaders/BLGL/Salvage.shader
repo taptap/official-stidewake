@@ -1,15 +1,16 @@
-// UV.x holds a finish index and half the horizontal coordinate of the light box.
+// UV.x: finish + U/2 for glazing and paint. V otherwise holds baked accessibility or frond growth.
 shader_type spatial;
 render_mode shading_model_pbr,cull_disabled;
 uniform sampler2D alloy : filter_linear_mipmap, repeat_enable;
 uniform sampler2D scale_map : filter_linear_mipmap, repeat_enable;
+uniform sampler2D crust : filter_linear_mipmap, repeat_enable;
 uniform sampler2D rooms : filter_linear_mipmap, repeat_disable;
 uniform vec3 tide=vec3(0.,1.,1.);
 varying vec3 rest;
 void vertex(){
     rest=VERTEX;
     if(abs(UV.x-11.)<.1){
-        VERTEX.x+=UV.y*UV.y*(.47+.28*sin(VERTEX.y*1.28+VERTEX.z+tide.x*1.2));
+        VERTEX.x+=UV.y*UV.y*(.19+.15*sin(VERTEX.y*1.28+VERTEX.z+tide.x*1.2));
     }
 }
 void fragment(){
@@ -25,84 +26,106 @@ void fragment(){
     vec4 tex=weights.x*yz+weights.y*xz+weights.z*xy;
     vec3 dp=weights.x*vec3(.0,yz.rg-.5)+weights.y*vec3(xz.r-.5,.0,xz.g-.5)+weights.z*vec3(xy.rg-.5,.0);
     vec2 st=vec2(rest.x-.617*rest.z,rest.y+.29*rest.z);
-    vec4 oxide=texture(alloy,st*vec2(.163,.064));
-    vec4 shell=texture(scale_map,st*.71);
-    float rust=smoothstep(.53,.81,.66*oxide.b+.48*tex.b+.13*tex.a);
-    float growth=smoothstep(.61,.88,.42*oxide.a+.37*tex.b+.39*shell.b+.168*n.y);
+    vec4 oxide=texture(alloy,st*vec2(.193,.064));
+    vec4 pores=texture(scale_map,st*.77);
+    vec4 a=texture(crust,rest.yz*.63);
+    vec4 b=texture(crust,rest.xz*.63);
+    vec4 d=texture(crust,rest.xy*.63);
+    vec4 skin=weights.x*a+weights.y*b+weights.z*d;
+    vec3 relief=weights.x*vec3(0.,a.rg-.5)+weights.y*vec3(b.r-.5,0.,b.g-.5)+weights.z*vec3(d.rg-.5,0.);
     float c=floor(UV.x+.05);
-    vec3 col=vec3(.012,.022,.031);
+    vec2 uv=vec2((UV.x-c)*2.,UV.y);
+    float ao=(c==11.||c>=20.)?1.:.32+.68*sqrt(clamp(UV.y,0.,1.));
+    float up=smoothstep(.19,.97,n.y);
+    float bed=1.-smoothstep(.16,3.23,rest.y-.64*oxide.b);
+    float growth=smoothstep(.49,.84,.56*skin.b+.31*tex.b+.29*oxide.a+.17*up+.18*bed+.14*(1.-ao));
+    float rust=smoothstep(.43,.67,.53*oxide.b+.42*tex.b+.19*skin.b+.22*(1.-ao));
+    vec3 col=vec3(.013,.019,.021);
     vec3 lamp=vec3(0.);
-    float rough=.38;
-    float metal=.37;
-    float ao=1.;
-    if(c<8.||c==12.||c==13.||c==16.){
-        if(c==1.)col=vec3(.83,.749,.537);
-        if(c==2.)col=vec3(.063,.099,.128);
-        if(c==3.){col=vec3(.831,.331,.068);metal=.79;rough=.269;}
-        if(c==4.)col=vec3(.882,.037,.009);
-        if(c==5.)col=vec3(1.,.453,.012);
-        if(c==6.)col=vec3(.008,.231,.153);
-        if(c==7.)col=vec3(.457,.782,.672);
-        if(c==12.)col=vec3(.496,.445,.305);
-        if(c==13.){col=vec3(.232,.067,.021);rust=max(.36,rust);}
-        if(c==16.)col=mix(col,vec3(1.,.44,.018),step(.48,fract(rest.x*1.25-rest.y*.91+rest.z*.4)));
-        float chips=smoothstep(.65,.87,tex.b+.17*oxide.a);
-        col=mix(col,vec3(.071,.099,.109),chips);
-        col=mix(col,vec3(.247,.049,.013)*(.52+tex.a),rust*.89);
-        col=mix(col,vec3(.019,.121,.074)*shell.b+shell.a*vec3(.31,.11,.049),growth*.81);
-        col*=.719+.49*tex.a+.14*oxide.a;
-        rough+=.43*rust+.14*growth+.17*(tex.a-.5);
-        metal*=1.-max(rust,growth);
-        dp+=vec3(shell.rg-.5,.0)*growth*.48;
-        ao=.82+.18*shell.b-.32*growth;
-        // A small warm return inside the ROV's light cone counters red loss at depth.
-        lamp=col*vec3(.16,.041,.022)*tide.y*(.36+.64*max(0.,n.y));
-    }else if(c>=20.){
-        vec2 uv=vec2((UV.x-c)*2.,UV.y);
-        vec3 hot=vec3(5.8,1.28,.139);
-        vec3 cool=vec3(.099,1.363,1.91);
-        if(c<28.){
+    float rough=.56;
+    float metal=.09;
+    if(c<8.||c==13.||c==14.||c==16.||c>=28.){
+        if(c==1.)col=vec3(.54,.49,.377);
+        if(c==2.||c==14.){col=vec3(.078,.101,.103);metal=.55;}
+        if(c==3.){col=vec3(.39,.209,.083);metal=.69;rough=.34;}
+        if(c==4.)col=vec3(.32,.065,.035);
+        if(c==5.)col=vec3(.574,.298,.052);
+        if(c==6.)col=vec3(.059,.142,.13);
+        if(c==7.)col=vec3(.251,.327,.275);
+        if(c==13.){col=vec3(.129,.036,.016);rust=max(.53,rust);}
+        if(c==16.)col=mix(col,vec3(.54,.293,.074),step(.48,fract(rest.x*1.25-rest.y*.91+rest.z*.4)));
+        if(c>=28.){
+            vec2 cell=vec2(mod(c-28.,4.),2.+floor((c-28.)*.25));
+            float ink=texture(rooms,(cell+clamp(uv,.008,.992))*.25).r;
+            vec3 enamel=vec3(.627,.563,.414);
+            col=c==33.?mix(enamel,vec3(.37,.043,.016),ink):mix(vec3(.025,.039,.036),enamel,ink);
+            rust*=c==32.?.29:.64;
+            growth*=.44;
+        }
+        // Exposed metal at the chipped edge gives way to rough oxide and run-off below.
+        float chip=smoothstep(.64,.75,tex.b+.19*skin.b+.09*pores.a);
+        col=mix(col,vec3(.051,.063,.064),chip);
+        vec3 ferric=mix(vec3(.058,.021,.012),vec3(.302,.097,.031),smoothstep(.19,.76,oxide.a));
+        col=mix(col,ferric*(.34+.85*tex.a),rust*.93);
+        col*=.57+.47*tex.a+.27*oxide.a+.13*pores.b;
+        metal=mix(metal,.73,chip)*(1.-rust);
+        rough+=.27*rust-.16*chip*(1.-rust)+.26*(tex.a-.5);
+        dp*=1.81+1.28*rust;
+    }else if(c==8.||(c>=20.&&c<28.)){
+        vec3 reflection=reflect(-v,n);
+        float shine=smoothstep(.19,.93,reflection.y+.14*tex.a);
+        col=vec3(.009,.032,.034);metal=.22;rough=.193;
+        dp*=.13;
+        growth*=.47;
+        if(c>=20.){
             float slot=c-20.;
             vec2 cell=vec2(mod(slot,4.),floor(slot*.25));
-            vec2 nearUV=clamp(.037+.926*uv,.015,.985);
-            vec2 farUV=clamp(.17+.66*uv+.191*vec2(v.x,-v.y)*sign(rest.z),.013,.987);
+            vec2 delta=vec2(sign(rest.z)*v.x,v.y);
+            vec2 farUV=clamp(.154+.692*uv+.26*delta,.01,.99);
+            vec2 nearUV=clamp(.038+.924*uv+.055*delta,.01,.99);
             vec2 light=texture(rooms,(cell+farUV)*.25).rg;
             float mask=texture(rooms,(cell+nearUV)*.25).b;
-            float power=.8+.19*sin(41.*slot)+.019*sin(3.2*tide.x+slot);
-            lamp=(light.r*hot+light.g*cool)*power*(1.-.97*mask);
-            lamp*=.51+.51*tex.a;
-        }else{
-            vec2 cell=vec2(mod(c-28.,2.),2.+floor((c-28.)*.5));
-            vec2 ink=texture(rooms,(cell+clamp(uv,.004,.996))*vec2(.5,.25)).rg;
-            lamp=(hot*ink.r+cool*ink.g)*(.58+.19*oxide.a);
+            float power=slot<2.?1.:(slot==3.?.37:(slot==7.?.135:0.));
+            vec2 inset=min(uv,1.-uv);
+            float clear=smoothstep(.0,.14,min(inset.x,inset.y)+.081*(tex.a-.59));
+            vec2 pane=slot>4.?vec2(1.-uv.x,uv.y):uv;
+            float crack=texture(rooms,(vec2(2.+mod(slot,2.),3.)+.016+.968*pane)*.25).r;
+            if(slot!=2.&&slot!=4.&&slot!=5.&&slot!=7.)crack=0.;
+            lamp=(vec3(4.29,1.17,.188)*light.r+vec3(8.14,3.21,.78)*light.g)*power;
+            lamp+=vec3(.059,.164,.176)*light.r*tide.y;
+            lamp*=clear*(1.-.98*mask)*(.49+.53*tex.a)*(1.-.71*fresnel);
+            col+=vec3(.23,.28,.26)*crack;
+            rough+=.32*crack;
+            growth+=.49*(1.-clear);
         }
-        col=vec3(.007,.061,.066);
-        lamp+=vec3(.081,.208,.271)*fresnel;
-        // Frosted sign panels stay legible in the ROV beam; windows keep the sharp glint.
-        dp*=.085;rough=c<28.?.156:.68;metal=c<28.?.21:0.;
-    }else if(c==8.){
-        vec3 reflection=reflect(-v,n);
-        vec3 lightDir=normalize(vec3(.33,.87,-.17));
-        float spec=pow(max(0.,dot(reflection,lightDir)),18.);
-        float prism=smoothstep(.19,.33,reflection.y+.07*tex.g);
-        col=vec3(.009,.089,.108);metal=.56;rough=.183;
-        lamp=vec3(.019,.136,.174)*(.26+fresnel+tex.a*.32)*(.19+.81*tide.y);
-        lamp+=vec3(.166,.586,.72)*(.39*prism+spec)*(.27+tex.a)*tide.y;
-        dp*=.14;
+        lamp+=vec3(.076,.205,.236)*shine*(.11+fresnel)*tide.y;
     }else if(c==11.){
-        col=vec3(.064,.231,.072)*(.22+.76*UV.y);metal=0.;
+        col=vec3(.115,.181,.055)*(.19+.81*UV.y)*(.33+pores.b);
+        growth=0.;metal=0.;rough=.49;
+        lamp=col*.13*tide.y*UV.y;
+    }else if(c==12.||c>=17.){
+        col=mix(vec3(.037,.052,.048),vec3(.27,.241,.152),skin.b);
+        if(c==17.)col=vec3(.43,.39,.28);
+        if(c==18.)col=vec3(.344,.132,.041);
+        if(c==19.)col=vec3(.063,.082,.024);
+        col*=.34+.78*pores.b+.33*tex.a;
+        rough=.82;metal=0.;dp+=relief;
     }else{
-        if(c==9.)lamp=vec3(6.1,1.24,.109);
-        if(c==10.)lamp=vec3(.063,2.41,2.073);
-        if(c==14.)lamp=vec3(.076,.551,.635);
-        if(c==15.)lamp=vec3(5.31,.064,.006);
-        lamp*=.72+.32*tex.r;rough=.239;
+        lamp=c==15.?vec3(1.93,.17,.031):vec3(12.71,4.28,.85);
+        lamp*=.57+.64*tex.a;rough=.27;growth*=.19;
     }
-    ALBEDO=col;
-    NORMAL=normalize(n+dp*.81);
-    ROUGHNESS=clamp(rough,.12,.94);
-    METALLIC=metal;
+    float silt=up*smoothstep(.31,.88,.61*oxide.a+.46*skin.b+.38*bed);
+    vec3 film=mix(vec3(.023,.043,.025),vec3(.117,.134,.063),pores.b);
+    film=mix(film,vec3(.52,.439,.321),skin.a);
+    col=mix(col,film,growth*.94);
+    col=mix(col,vec3(.397,.353,.237)*(.59+.55*pores.b),.74*silt);
+    float cover=max(growth,silt);
+    dp+=relief*(.22+1.4*growth);
+    ALBEDO=col*(.56+.44*ao);
+    NORMAL=normalize(n+dp-n*dot(dp,n));
+    ROUGHNESS=clamp(mix(rough,.87,cover),.12,.94);
+    METALLIC=metal*(1.-cover);
     AO=ao;
     SPECULAR=.39;
-    EMISSION=lamp;
+    EMISSION=lamp*(1.-.84*cover);
 }
