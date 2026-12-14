@@ -9,7 +9,9 @@
 - [沉没遗址 · 30 秒实机](docs/Undertide.mp4) · [车站同机位对比（上旧下新）](docs/Undertide-Compare.jpg) · [四站驾驶视角](docs/Undertide-Pilot.jpg) · [潜航操作与制作说明](docs/深蓝裂谷.md)。
 
 ## 人物与旧岸重制
-[两位主角的同机位对照](docs/CastCompare.jpg) 左旧右新。[港口追船对照](docs/HarborCompare.jpg) 上旧下新。两组都取自 UrhoX Runtime。看[实际驾驶](docs/helm.png)、[桥下溢流](docs/cut4.png)、[林澈听筒近景](docs/act3.png)、[乔岚回应](docs/act2.png)。工程目录与存档路径都保持原样。
+九号台的乔岚已换用独立骨骼模型。看[乔岚实机近景](docs/QiaoLan-Close.png)、[眨眼慢放](docs/QiaoLan-Blink.mp4)和[脸部设定](art/cast/QiaoLan/Portrait.png)。慢放以 90 Hz 取样、30 fps 播放，方便看清眼睑和睫毛的动作。
+
+早期版本留档：[两位主角的同机位对照](docs/CastCompare.jpg) 左旧右新，[港口追船对照](docs/HarborCompare.jpg) 上旧下新。另有[实际驾驶](docs/helm.png)、[桥下溢流](docs/cut4.png)、[林澈听筒近景](docs/act3.png)、[乔岚回应](docs/act2.png)。
 
 ## 主线与新章 · 第七十三声
 - 双击 Play.cmd。新航程让开场自然播完，会接入姐妹的第一次通话。想马上开始就按空格跳过开场，驾驶时按 J。已有进度自动接续。J 在原救援线和新章之间切换，K 重听上次对白，空格或回车跳过对白。看完新章不会清除原航程。
@@ -35,6 +37,7 @@
 - 运行时直接加载预生成模型和贴图。仅重建资产时需 Python、NumPy、Numba、SciPy 与 Pillow。从工程根目录运行 `python -B art/petrel.py` 重建海燕号和自遮蔽。art/occlusion.py 将遮蔽值与边缘遮罩打入 UV。模型资源名 Kestrel，旧 Petrel 用于远景船队。
 - 用 `python -B art/atoll.py` 重建海上温室楼、植被、码头、溢流、外海楼群和飞艇。脚本也输出 scripts/atoll.lua，包含外海楼群碰撞位置。浮港船体、弧帆、楼体外构件和高架列车由 art/breakwater.py 生成。art/life.py 生成救生舱细节、水母和补给浮标，art/spray.py 生成飞沫粒子种子。art/atmosphere_bake.py 与 art/surface_fields.py 重建云层散射和材质数据。art/city.py 与 art/abyss.py 生成原有城市和海底模型。重新生成会覆盖对应资产和材质索引。
 - art/radio.ps1 需用 UTF-8 读取并运行，使用本机 Microsoft Huihui Desktop 合成虚构电台声线。art/score.py 用 SciPy、NumPy 和 ffmpeg 生成音乐、广播混音和音效。重制前需先创建 .cache/look，已有成品无需这些开发依赖。
-- art/portraits.py 重建两套表演网格和共享关节件，art/stations.py 重建浮标、发电机、叶轮、救生艇和幼树。art/echoes.json 是对白与动作标记源，art/voices.ps1 和 art/dialogue.py 依次生成语音原件、混音及 scripts/lines.lua。使用已有成品无需重建。
+- 角色重建前先用 `git lfs pull` 取回 `art/cast/` 下的 GLB。`python -B art/linche.py` 生成林澈和共享眼部贴图，`python -B art/qiaolan.py` 生成乔岚，后者另需 `meshoptimizer==0.2.30a0`。`art/portraits.py` 保留驾驶舱和旧版角色的生成流程。直接游玩无需重建。
+- art/stations.py 重建浮标、发电机、叶轮、救生艇和幼树。art/echoes.json 是对白与动作标记源，art/voices.ps1 和 art/dialogue.py 依次生成语音原件、混音及 scripts/lines.lua。
 - 在 PowerShell 用 .\Play.ps1 加单个参数复验。-trials 原线，-echo 新章，-screen 摄影与帧时，-pairs 14 组对照，-takes 定机位，-studio 海上摄影，-cast 角色动作，-master 片头，-storyfilm 新片。均使用 .cache/look 作输出目录，测试会覆盖同名测试存档或帧。正式航程不受影响。影片需分别录取，同一批次结束即编码。新片用 python -B art/reel.py 生成 .cache/look/Echoes.mp4，已有同名成片时拒绝覆盖。
 - 海底专用参数为 `-undersea -seacheck`、`-reef`、`-seapairs`、`-seafilm`，用途和编码命令见 [深蓝裂谷](docs/深蓝裂谷.md)。

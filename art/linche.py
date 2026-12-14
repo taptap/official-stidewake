@@ -8,10 +8,13 @@ from PIL import Image
 
 from mesh import ASSETS, ROOT
 
+vertex = np.dtype([('p', '3f'), ('n', '3f'), ('c', '4u1'), ('uv', '2f'),
+                   ('t', '4f'), ('w', '4f'), ('j', '4u1')])
+
 
 class CastGLB:
     def __init__(self, name):
-        data = (ROOT / 'art/cast/LinChe' / name).read_bytes()
+        data = (ROOT / 'art/cast' / name).read_bytes()
         size = struct.unpack_from('<I', data, 12)[0]
         self.doc = json.loads(data[20:20+size])
         self.bin = memoryview(data)[28+size:]
@@ -81,7 +84,7 @@ def waist_normals(v):
 
 
 def bake():
-    full, light = CastGLB('LinChe.glb'), CastGLB('LinChe-LOD.glb')
+    full, light = CastGLB('LinChe/LinChe.glb'), CastGLB('LinChe/LinChe-LOD.glb')
     doc = full.doc
     joints = doc['skins'][0]['joints']
     assert joints == list(range(25)) and doc['nodes'][:25] == light.doc['nodes'][:25]
@@ -97,8 +100,6 @@ def bake():
         bones.append((prefix+'ForearmBase', arm, bones[arm+1][2]))
         bones.append((prefix+'Knuckles', arm+2, np.array([side*.708, 1.382, 0], 'f')))
         bones.append((prefix+'Fingers', len(bones)-1, np.array([side*.754, 1.381, 0], 'f')))
-    vertex = np.dtype([('p', '3f'), ('n', '3f'), ('c', '4u1'), ('uv', '2f'),
-                       ('t', '4f'), ('w', '4f'), ('j', '4u1')])
     buffers, indices, groups, morphs = [], [], [], {}
     flip = np.array([1, 1, -1], 'f')
     start = offset = 0
@@ -158,6 +159,21 @@ def bake():
     vb = np.concatenate(buffers)
     ib = np.concatenate(indices).astype('<u4')
     assert ib.max() < len(vb) and len(groups) == 6 and len(morphs) == 7
+    assert all('rotation' not in doc['nodes'][j] and 'scale' not in doc['nodes'][j] for j in joints)
+    translations = [doc['nodes'][j]['translation']*flip for j in joints]
+    write_rig('LinChe', vb, ib, groups, morphs, bones, translations)
+    textures = ['Iris', 'Deck', 'DeckORM', 'DeckNormal', 'Face', 'FaceORM', 'FaceNormal']
+    for img, name in zip(doc['images'], textures, strict=True):
+        path = ASSETS/f'Surface/LinChe{name}.jpg'
+        data = full.view(img['bufferView'])
+        if name == 'Iris':
+            Image.open(io.BytesIO(data)).save(path, quality=100, subsampling=0)
+        else:
+            assert img['mimeType'] == 'image/jpeg'
+            path.write_bytes(data)
+
+
+def write_rig(actor, vb, ib, groups, morphs, bones, translations=()):
     affected = np.concatenate([part['i'] for parts in morphs.values() for part in parts])
     out = bytearray(b'UMD2')
 
@@ -185,12 +201,10 @@ def bake():
 
     pack('I', len(bones))
     for j, (name, owner, pivot) in enumerate(bones):
-        if j < len(joints):
-            bone = doc['nodes'][j]
-            assert 'rotation' not in bone and 'scale' not in bone
-            translation = bone['translation']*flip
+        if j < len(translations):
+            translation = translations[j]
         else:
-            translation = pivot-bones[owner][2]
+            translation = pivot-bones[owner][2] if owner != j else pivot
         string(name)
         pack('I10f', owner, *translation, 1, 0, 0, 0, 1, 1, 1)
         pack('12f', *np.column_stack((np.eye(3), -pivot)).ravel())
@@ -204,17 +218,8 @@ def bake():
     for _, first, count in groups:
         pack('3f', *vb['p'][ib[first:first+count]].mean(0))
     pack('BIBI', 0, 0, 0, 0)
-    (ASSETS/'Models/LinChe.mdl').write_bytes(out)
+    (ASSETS/'Models'/f'{actor}.mdl').write_bytes(out)
     print(len(vb), 'vertices,', len(ib)//3, 'triangles,', len(out), 'bytes')
-    textures = ['Iris', 'Deck', 'DeckORM', 'DeckNormal', 'Face', 'FaceORM', 'FaceNormal']
-    for img, name in zip(doc['images'], textures, strict=True):
-        path = ASSETS/f'Surface/LinChe{name}.jpg'
-        data = full.view(img['bufferView'])
-        if name == 'Iris':
-            Image.open(io.BytesIO(data)).save(path, quality=100, subsampling=0)
-        else:
-            assert img['mimeType'] == 'image/jpeg'
-            path.write_bytes(data)
 
 
 if __name__ == '__main__':

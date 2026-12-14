@@ -87,12 +87,11 @@ function E.portrait(g,id,t)
     local line=rows[i];local j=line[1];local role=line[3]
     local u=t-line[4];local len=line[5]-line[4];local f=clamp(u/len)
     local jaw,round=wave(line[6],u),wave(line[7],u)
-    local pose={jaw=jaw*.89,round=round*.84}
-    if j==0 then
-        -- Ease single-sample peaks without making the lips lag the voice after a cut.
-        pose.jaw=.50*jaw+.22*wave(line[6],u-1/30)+.17*wave(line[6],u+1/30)
-        pose.round=.44*round+.20*wave(line[7],u-1/30)+.20*wave(line[7],u+1/30)
-    end
+    -- Ease single-sample peaks without making the lips lag the voice after a cut.
+    local pose={
+        jaw=.50*jaw+.22*wave(line[6],u-1/30)+.17*wave(line[6],u+1/30),
+        round=.44*round+.20*wave(line[7],u-1/30)+.20*wave(line[7],u+1/30),
+    }
     local p=ramp(f,.06,.34);local q=ramp(f,.58,.92)
     local stress=sin(f*math.pi);local exhale=sin(f*math.pi*2)
     local touch=ramp(u,-.227,.416)*(1-ramp(u,len-.63,len-.042))
@@ -122,19 +121,13 @@ function E.portrait(g,id,t)
     pose.nod=(pose.nod or 0)+.149*sin(u*5.74)*stress
     local view=(id+i)%4
     local x=({2.74,4.19,1.92,3.46})[view+1]
-    local z=({7.36,7.51,6.1,7.84})[view+1]
-    if j==0 then
-        -- A longer portrait lens keeps the nearer eye and jaw in proportion.
-        local push=ease(f)
-        pose.eye=V(x*1.21-.46*push,2.38-.17*push,-10.94+.68*push)
-        pose.focus=V(.36,2.00+.06*push,0)
-        pose.fov=25.4
-        if role=="shock" then pose.eye=V(.92-.59*push,2.38,-10.92+.43*push) end
-    else
-        pose.eye=V(-x+.45*f,2.625-.481*f,-z+.555*f)
-        pose.focus=V(-.311-.296*view/3,1.988+.092*f,0)
-        pose.fov=view==2 and 31.3 or 32.55
-    end
+    -- A longer portrait lens keeps the nearer eye and jaw in proportion.
+    local side=j==0 and 1 or -1
+    local push=ease(f)
+    pose.eye=V(side*(x*1.21-.46*push),2.38-.17*push,-10.94+.68*push)
+    pose.focus=V(side*.36,2.00+.06*push,0)
+    pose.fov=25.4
+    if role=="shock" then pose.eye=V(.92-.59*push,2.38,-10.92+.43*push) end
     C.shot(W,g,j,t,pose)
     g.panel={speaker=j==0 and "林  澈     /     海燕号" or "乔  岚     /     九号台",line=t>line[4]-.161 and t<line[5]+.292 and line[2] or "",level=jaw,
         fade=clamp(1-min(t*3.4,(show.duration-t)*2.78)),row=i}

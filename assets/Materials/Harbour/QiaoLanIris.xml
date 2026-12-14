@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<material>
+    <surfaceshader name="Shaders/BLGL/LinCheIris.shader" />
+    <surfacetexture name="iris_map" texture="Surface/QiaoLanIris.jpg" type="Texture2D" />
+</material>

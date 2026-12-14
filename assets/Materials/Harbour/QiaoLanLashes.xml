@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<material>
+    <surfaceshader name="Shaders/BLGL/QiaoLanLashes.shader" />
+</material>

@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<material>
+    <surfaceshader name="Shaders/BLGL/QiaoLanFace.shader" />
+    <surfacetexture name="base_map" texture="Surface/QiaoLanFace.jpg" type="Texture2D" />
+    <surfacetexture name="orm_map" texture="Surface/QiaoLanFaceORM.jpg" type="Texture2D" />
+    <surfacetexture name="normal_map" texture="Surface/QiaoLanFaceNormal.jpg" type="Texture2D" />
+    <surfacetexture name="diffusion_lut" texture="Surface/LinCheDiffusion.png" type="Texture2D" />
+    <surfacetexture name="pore_map" texture="Surface/LinChePores.png" type="Texture2D" />
+    <parameter name="sss_strength" value="0.86" />
+    <parameter name="pore_strength" value="0.92" />
+</material>

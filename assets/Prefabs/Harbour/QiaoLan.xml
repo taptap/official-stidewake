@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<node id="2">
+    <attribute name="Name" value="QiaoLan" />
+    <attribute name="Position" value="0 -15.05 0.08" />
+    <attribute name="Scale" value="10.95 10.95 10.95" />
+    <component type="AnimatedModel" id="3">
+        <attribute name="Model" value="Model;uuid://BcfK0YM9i-Z2YTH8IerbaWPd" />
+        <attribute name="Material" value="Material;uuid://BZIfqUKeh5YS4SZnqRNFSvwr;uuid://Dn89WeVukkhpx38_bNAqQFbe;uuid://BPspOZGeWl8hWK7ssEYsJYIP;uuid://Fjwe0YKkiNoME37WtUAZM6kO;uuid://EIHvebN6k0WzwpH9JtYOOsNb;uuid://F8ka0XvKcgfGWezbsO1yQaTj;uuid://GoHhibdYl4gO28EoXyIAgHN_" />
+        <attribute name="Cast Shadows" value="true" />
+    </component>
+</node>
