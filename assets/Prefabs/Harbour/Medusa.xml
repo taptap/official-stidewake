@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<node id="2">
+    <attribute name="Name" value="Medusa" />
+    <component type="StaticModel" id="3">
+        <attribute name="Model" value="Model;uuid://BU6LGSa5TIll33ZIeqwESbLS" />
+        <attribute name="Material" value="Material;uuid://Cpd6kfq_vet8XRB8c7uoER8D" />
+    </component>
+</node>

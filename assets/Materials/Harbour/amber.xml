@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8'?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Signal.shader" />
+    <parameter name="radiance" value="8 2.09 0.055" />
+</material>

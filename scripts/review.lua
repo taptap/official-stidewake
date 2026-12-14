@@ -1,0 +1,320 @@
+-- Opt-in local capture and closed-loop input replay. Never use the player's save.
+local W=require("archipelago")
+local A=require("atmosphere")
+local R={};R.__index=R
+function R.new(mode,dir)
+    return setmetatable({mode=mode,dir=dir,i=-45,elapsed=0},R)
+end
+function R:capture(key,jpg)
+    local im=Image()
+    assert(graphics:TakeScreenShot(im))
+    if jpg then assert(im:SaveJPG(self.dir.."/"..key..".jpg",95))
+    else assert(im:SavePNG(self.dir.."/"..key..".png")) end
+end
+function R:report()
+    local z=A.zone
+    local s=renderer:GetTemporalShadowStaticCacheStatistics()
+    local path=renderer:GetViewport(0):GetRenderPath()
+    local tags={}
+    for i=0,path:GetNumCommands()-1 do
+        local cmd=path:GetCommand(i)
+        if cmd.enabled and cmd.tag~="" then tags[cmd.tag]=true end
+    end
+    print("TIDE pipeline",cjson.encode(tags))
+    print("TIDE params",renderer:GetHDRRendering(),z:GetSSREnabled(),z:GetSSGIEnabled(),z:GetSSGIQuality(),z:GetSSAOIntensity(),z:GetMotionBlurEnabled(),z:GetBloomMode(),z:GetVolumetricFogEnabled(),renderer:GetVolumetricFogFroxelEnabled())
+    print("TIDE shadow",s.x,s.y,s.z,s.w,"batches",renderer:GetNumBatches(),"primitives",renderer:GetNumPrimitives(),"size",graphics.width,graphics.height)
+end
+function R:frame(g,dt)
+    self.i=self.i+1
+    local i=self.i
+    if i<=0 then g:step(0,{});return end
+    if self.mode=="-reef" or self.mode=="-seafilm" or self.mode=="-seacheck" or self.mode=="-seapairs" then
+        local ok,msg=pcall(require("bathyscope").frame,self,g,i,dt)
+        if not ok then print("TIDE FAILED",msg);engine:Exit() end
+        return
+    end
+    if self.mode=="-echo" then local ok,msg=pcall(self.echo,self,g,dt);if not ok then print("TIDE FAILED",msg);engine:Exit() end;return end
+    if self.mode=="-takes" or self.mode=="-screen" or self.mode=="-pairs" or self.mode=="-storyfilm" then
+        local ok,msg=pcall(require("coverage").frame,self,g,i,dt)
+        if not ok then print("TIDE FAILED",msg);engine:Exit() end
+        return
+    end
+    if self.mode=="-cast" then
+        local cast=require("cast")
+        local V=Vector3
+        g.hide=true;g.x=0;g.z=0
+        local shots={
+            {0,.64,{}},{1,1.25,{eye=V(-1.29,1.9,-5.37),smile=.8,jaw=.33,lift=.5}},
+            {0,2.14,{listen=1,gaze=.68,jaw=.57,brow=.45}},{1,2.76,{listen=1,gaze=-.64,brow=-.42,eye=V(3.8,2.55,-5.17)}},
+            {0,1.412,{eye=V(.09,1.97,-4.18),smile=.8,blink=1}},{1,5.2,{eye=V(-2.34,2.13,-8.53),fov=44,reach=1,jaw=.21}},
+            {0,4.7,{eye=V(3.45,2.47,-5.75),lift=.43,smile=-.27,gaze=-.43}},{0,5.4,{eye=V(-.61,2.073,-4.61),smile=.73,up=.13}}}
+        local j=math.floor((i-1)/33)+1;local row=shots[j]
+        if not row then print("TIDE cast complete",LIGHT_RECT,cast.key.lightType);engine:Exit();return end
+        A.tod=17.47
+        W.tick(.016,g);cast.shot(W,g,row[1],row[2],row[3])
+        if i%33==0 then self:capture("act"..j) end
+        return
+    end
+    if self.mode=="-studio" then
+        local v=Vector3
+        local j=math.floor((i-1)/54)+1
+        local cams={
+            {"deck",v(-5.65,3.93,-9.05),v(.06,1.51,-.75),32,16.3},
+            {"bow",v(6.75,2.28,10.55),v(0,1.42,.46),32,17.1},
+            {"coast",v(.6,5.38,-19),v(0,5.5,8),59,17.48},
+            {"speed",v(7,3.44,-12.6),v(0,2.7,0),47,17.42},
+            {"rain",v(7.55,2.55,10),v(-.2,1.55,1),34,16.4},
+            {"port",v(-6,5,1),v(-42,10,39),38,17.48},
+            {"wide",v(-11,2,95),v(-27,45,332),44,17.4},
+            {"blue",v(4,3.88,-14),v(0,3.9,4),48,18.63},
+            {"hero",v(-5.71,4.07,-12.71),v(.51,2.181,-1.096),36,17.45},
+            {"horizon",v(-5.65,3.61,-14.13),v(.34,3.18,-.91),43,17.41},
+            {"lights",v(5.72,3.62,-12.5),v(-1.07,2.54,-.75),40,18.03}}
+        local s=cams[j]
+        if not s then print("TIDE studio complete");engine:Exit();return end
+        g.hide=true;g.submerged=false;g.speed=(j==4 or j==5 or j>=9) and 24 or 0
+        W.cam.position=s[2];W.cam:LookAt(s[3]);W.eye.fov=s[4]
+        A.tod=s[5];A.weather=j==5 and .8 or 0;A.weatherTarget=A.weather;A.wet=A.weather
+        W.tick(1/48,g)
+        if i%54==0 then self:capture(s[1]) end
+        return
+    end
+    if self.mode=="-plunge" then
+        if i==1 then g:step(.02,{skip=true});g:reset();g:guide();g.x=10;g.z=157;g:step(.05,{dive=true}) end
+        g:step(.05,{deeper=i<57,up=i<17})
+        if i%40==0 then
+            local s=renderer:GetViewport(0):GetWaterState()
+            local b=require("ocean").body
+            print("TIDE domain",b:Contains(W.cam.position),b.enabled,b:GetMaterialSlot(),s:GetBody()==b,WATER_NO_DOMAIN,WATER_QUERY_UNKNOWN)
+            print("TIDE water",s:IsSupported(),s:IsValid(),s:IsUnderwater(),s:GetImmersionDepth(),s:GetStatus(),s:GetLastError(),s:IsWaterlineActive())
+        end
+        if i==120 then self:capture("depth");engine:Exit() end
+        return
+    end
+    if self.mode=="-master" then
+        if i>1 then self:capture(string.format("film%04d",i-1),true) end
+        if i>960 then print("TIDE master complete");engine:Exit();return end
+        g:step(1/24,{})
+        if i%120==0 then print("TIDE frame",i) end
+        return
+    elseif self.mode=="-trials" then local ok,e=pcall(self.trials,self,g,dt);if not ok then print("TIDE FAILED",e);engine:Exit() end;return end
+    if i<=210 then
+        local j=math.floor((i-1)/30)
+        g.movie=j*6+2.48+(i%30)*.001
+        g:step(1/60,{})
+        if i%30==0 then self:capture("cut"..j) end
+        if i==30 then self:report() end
+    elseif i==211 then g:step(.016,{skip=true});g:reset();g:guide()
+    elseif i<280 then g:step(.016,{up=i>236,scan=i==237})
+    elseif i==280 then self:capture("helm");self:report();g:step(.016,{map=true})
+    elseif i==292 then self:capture("map");print("TIDE rushes complete");engine:Exit() end
+end
+-- Plan around solid geometry on a coarse grid. The driver only supplies player
+-- actions, including steering, brake and E. Film and QA use separate save data.
+local function clear(x,z,tx,tz)
+    local dx,dz=tx-x,tz-z
+    for _,b in ipairs(W.blocks) do
+        if b.r>0 then
+            local k=math.max(0,math.min(1,((b.x-x)*dx+(b.z-z)*dz)/math.max(.001,dx*dx+dz*dz)))
+            if (x+k*dx-b.x)^2+(z+k*dz-b.z)^2<(b.r+6.1)^2 then return false end
+        end
+    end
+    return true
+end
+local function route(g,b,tol)
+    local open={{x=g.x,z=g.z}};local seen={};local head=1
+    local endNode
+    while head<=#open and head<36000 do
+        local p=open[head];head=head+1
+        if (p.x-b.x)^2+(p.z-b.z)^2<tol*tol then endNode=p;break end
+        for i=-1,1 do for j=-1,1 do
+            local x=p.x+i*10;local z=p.z+j*10
+            local id=math.floor(x+.5)*4096+math.floor(z+.5)
+            if math.abs(x)<659 and z> -105 and z<897 and not seen[id] and clear(p.x,p.z,x,z) then
+                open[#open+1]={x=x,z=z,prev=p};seen[id]=true
+            end
+        end end
+    end
+    assert(endNode,"blocked route "..b.x..","..b.z)
+    local nodes={}
+    while endNode.prev do
+        local p=endNode.prev
+        table.insert(nodes,1,endNode)
+        while p.prev and clear(p.prev.x,p.prev.z,endNode.x,endNode.z) do p=p.prev end
+        endNode=p
+    end
+    return nodes
+end
+local function steer(g,p)
+    local dist=g:distance(p)
+    local delta=(math.deg(math.atan(p.x-g.x,p.z-g.z))-g.yaw+540)%360-180
+    local stop=g.speed^2/76+1.1
+    local brake=dist<stop or math.abs(delta)>8
+    return {left=delta< -2.3,right=delta>2.3,up=not brake,fast=dist>44,brake=brake}
+end
+function R:trials(g,dt)
+    local i=self.i
+    if i==1 then
+        g:step(.016,{skip=true});g:reset();g:guide()
+        for _,b in ipairs(W.loot) do b.node.enabled=true end
+        self.dests={W.loot[1],W.towns[2],W.sites[1],W.loot[2],W.towns[1],W.sites[2],W.sites[3],W.sites[4]}
+        self.radii={13,33,23,14,33,23,23,23}
+        self.stage=1;self.started=1
+    elseif i<181 then
+        if i>60 then self.elapsed=self.elapsed+dt end
+        g:step(1/60,{scan=i==124})
+        if i==96 then local st=renderer:GetViewport(0):GetWaterState();print("TIDE afloat",st:IsValid(),st:GetLastError()); self:capture("harbor");self:report() end
+    elseif i==181 then
+        print("TIDE performance",120/self.elapsed,"fps / 120 updates")
+        g:step(.016,{map=true})
+    elseif i==187 then
+        self:capture("chart");g:step(.016,{pick=2});assert(g.target==2)
+        g:step(.016,{cycle=true});assert(g.target==3)
+        g:step(.016,{cycle=true});assert(g.target==1)
+    elseif self.divestart and i-self.divestart<=132 then
+        local a=i-self.divestart
+        if a==1 then g:step(.06,{dive=true});assert(g.mode=="dive")
+        elseif a<49 then g:step(.06,{deeper=true,up=a<19})
+        elseif a==109 then
+            local s=renderer:GetViewport(0):GetWaterState()
+            print("TIDE water",s:IsSupported(),s:IsValid(),s:IsUnderwater(),s:GetImmersionDepth(),s:GetStatus(),s:GetLastError(),s:IsWaterlineActive())
+            self:capture("dive")
+            assert(s:IsSupported() and s:IsValid() and s:IsUnderwater() and s:GetImmersionDepth()>15)
+            g:step(.06,{use=true});assert(g.archive==1)
+        elseif a==132 then g:step(.06,{dive=true});assert(g.mode=="play")
+        else g:step(.06,{}) end
+    elseif i>187 then
+        if i>2300 then error("TIDE timeout") end
+        if self.stage<=8 then
+            local b=self.dests[self.stage]
+            if not self.road then self.road=route(g,b,self.radii[self.stage]);self.started=i end
+            if i-self.started>230 then error("TIDE driver stuck "..self.stage.." at "..g.x.."/"..g.z) end
+            for q=1,5 do
+                local p=self.road[1]
+                if p and g:distance(p)<3.6 and math.abs(g.speed)<4 then table.remove(self.road,1);p=self.road[1] end
+                if not p then
+                    g:step(.05,{use=true})
+                    print("TIDE stop",self.stage,g.x,g.z,g.count,g.parts,g.upgrade,g.hull,g.water,g.mode)
+                    if self.stage==1 then assert(g.looted==1 and g.parts==1) end
+                    if self.stage==2 then assert(g.water==100 and g.charge==100) end
+                    if self.stage==3 then assert(g.count==1);assert(g:restore() and g.found==1);self.divestart=i end
+                    if self.stage==4 then assert(g.parts==3) end
+                    if self.stage==5 then assert(g.upgrade==1) end
+                    if self.stage==6 then assert(g.count==2) end
+                    if self.stage==7 then assert(g.count==3);assert(g.target==4) end
+                    if self.stage==8 then assert(g.mode=="choice");self.branch=i end
+                    self.stage=self.stage+1;self.road=nil;break
+                end
+                local k=steer(g,p)
+                if q==5 then g:step(.06,k) else g:advance(.06,k) end
+            end
+        else
+            local t=i-self.branch
+            if t==15 then self:capture("choice");g:step(.05,{pick=1})
+            elseif t==132 then
+                assert(g.ending==1 and W.fleet[1].enabled);self:capture("fleet")
+                g:step(.05,{skip=true});g:start(false);assert(g.ending==1 and g.count==3)
+                -- Return to the checkpoint immediately before the irreversible branching prompt.
+                g.ending=0;g:step(.05,{use=true});assert(g.mode=="choice");g:step(.05,{pick=2})
+            elseif t==250 then
+                assert(g.ending==2 and W.refuge.enabled);self:capture("refuge")
+                g:step(.05,{skip=true});g:start(false);assert(g.ending==2 and g.count==3)
+                g:step(.05,{home=true});assert(g.x==0 and g.z==0 and g.count==3)
+                print("TIDE branches and rescue OK")
+            elseif t>250 and t<349 then
+                local a=math.deg(math.atan(48-g.x,87-g.z))
+                g:step(.06,{up=true,right=g.yaw<a-1.5,left=g.yaw>a+1.5,fast=true})
+            elseif t==349 then
+                assert(g.hull<87,"no damage")
+                print("TIDE collision",g.hull)
+                print("TIDE trials complete");engine:Exit()
+            else g:step(.069,{}) end
+        end
+    end
+end
+function R:echo(g,dt)
+    local i=self.i;local e=require("echo")
+    if i==1 then
+        g:step(.01,{skip=true});g:reset();g.mode="play";g:guide()
+        local f=File(g.path,FILE_WRITE)
+        f:WriteLine(cjson.encode({v=1,x=0,z=0,yaw=0,hull=100,water=100,charge=100,parts=0,found=1,looted=0,ending=0,clock=0,upgrade=0,target=2}))
+        f:Close();g:start(false);assert(g.count==1 and g.track==0 and g.chapter==0)
+        print("TIDE v1 upgrade",g.count)
+        g:step(.02,{story=true});assert(g.mode=="dialogue");self.flags={}
+        return
+    end
+    if i>2050 then error("timeout "..g.chapter.." "..g.mode.." "..g.x.." "..g.z) end
+    if g.mode=="dialogue" then
+        if g.lineTime>1.69 and not self.flags[g.episode] then
+            print("TIDE acting",g.episode,g.chapter)
+            self:capture("line"..g.episode);self.flags[g.episode]=true
+        end
+        g:step(.13,{skip=g.episode~=1 and g.episode<5 and g.lineTime>2.07})
+        self.road=nil
+        return
+    elseif g.mode=="epilogue" then
+        if g.after>2.31 and not self.flags[6+g.seed] then
+            self:capture("tree"..g.seed);self.flags[6+g.seed]=true
+        end
+        g:step(.12,{});return
+    elseif g.mode=="seed" then
+        self.seen=(self.seen or 0)+1
+        if self.seen==16 then self:capture("plant");g:step(.01,{pick=self.second and 2 or 1})
+        else g:step(.024,{}) end
+        return
+    elseif g.mode=="knock" then
+        self.n=(self.n or 0)+1
+        if self.n==32 then g:step(.04,{pick=2});assert(g.wrong>0)
+        elseif self.n==70 or self.n==82 then g:step(.04,{pick=1})
+        elseif self.n==96 then g:step(.04,{pick=2})
+        else g:step(.04,{}) end
+        return
+    elseif g.mode=="sync" then
+        self.n2=(self.n2 or 0)+1
+        local fail=self.n2==2
+        g:step(.047,{use=fail or g.window})
+        if fail then assert(g.wrong>0 and g.syncCount==0) end
+        if g.ignite>.55 and not self.got then self:capture("online");self.got=true end
+        return
+    end
+    if g.seed>0 then
+        self.done=(self.done or 0)+1
+        if self.done==2 then
+            g:start(false);assert(g.seed==(self.second and 2 or 1) and g.count==1 and g.track==0)
+            print("TIDE shore",g.seed,g.chapter,g.count,g.hull)
+        end
+        g:step(.05,{})
+        if self.done==30 then
+            self:capture("shore"..g.seed)
+            if self.second then
+                assert(self.got and self.n==96)
+                g:step(.05,{repeatTalk=true});assert(g.mode=="dialogue" and g.episode==6)
+                g:step(.05,{skip=true});assert(g.mode=="play" and g.seed==2)
+                print("TIDE echo complete",i);engine:Exit()
+            else
+                g.track=1;g.seed=0;g.chapter=6;g:save();g:start(false);assert(g.mode=="seed")
+                self.second=true;self.seen=0;self.done=0
+            end
+        end
+        return
+    end
+    local b=assert(e.target(g),"goal lost "..g.chapter)
+    if self.ch~=g.chapter then
+        self.ch=g.chapter;self.road=nil
+        print("TIDE voyage",self.ch,g.x,g.z,g.hull)
+        if self.ch==3 or self.ch==4 then
+            g:step(.01,{story=true});assert(g.track==0 and g.count==1)
+            g:step(.01,{story=true});g:start(false)
+            assert(g.chapter==self.ch and g.track==1)
+        end
+    end
+    if self.ch==4 and g.z<302 and not self.tow then self.tow=true;self:capture("tow") end
+    if not self.road then self.road=route(g,b,self.ch==4 and 7 or b.radius-6) end
+    local p=self.road[1]
+    if p and g:distance(p)<4 and math.abs(g.speed)<5 then table.remove(self.road,1);p=self.road[1] end
+    if p then
+        local k=steer(g,p)
+        g:advance(.067,k);if g.chapter==self.ch then g:step(.067,k) end
+    else g:step(.05,{use=true}) end
+end
+return R

@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<node id="2">
+  <attribute name="Name" value="LittoralWhale" />
+  <component type="StaticModel" id="3">
+    <attribute name="Model" value="Model;uuid://FBNcIT_sgr8IDA0BZGJazIaZ" />
+    <attribute name="Material" value="Material;uuid://Cs97WVoyKxnsHAJ8U-NWcoRT" />
+    <attribute name="Cast Shadows" value="true" />
+  </component>
+</node>

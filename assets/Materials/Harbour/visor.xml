@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Visor.shader" />
+    <surfacetexture name="cloud_reflection" texture="Surface/Stratus.png" type="Texture2D" />
+    <surfacetexture name="beads" texture="Surface/Condensate.png" type="Texture2D" />
+</material>

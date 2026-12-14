@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Canvass.shader" />
+    <surfacetexture name="woodcut" texture="Surface/Daybreak.png" type="Texture2D" />
+    <parameter name="canvas" value="0.94 0.225 0.015" />
+    <parameter name="dye" value="1.0 0.93 0.632" />
+</material>

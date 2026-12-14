@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<node id="2">
+    <attribute name="Name" value="Veil" />
+    <component type="StaticModel" id="3">
+        <attribute name="Model" value="Model;Models/Box.mdl" />
+        <attribute name="Material" value="Material;uuid://FC9r2YHcinu-3k98QGqdKQIe" />
+    </component>
+</node>

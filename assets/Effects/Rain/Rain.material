@@ -1,0 +1,4 @@
+<material>
+    <surfaceshader name="Shaders/BLGL/Rain.shader"/>
+    <surfacetexture name="rain_tex" texture="TextureGen/rain-streak.png"/>
+</material>

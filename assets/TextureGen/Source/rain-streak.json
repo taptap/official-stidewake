@@ -1,0 +1,14 @@
+{
+  "schema": "urhox.texturegen/1",
+  "graph": "NG_RainStreak",
+  "output": "out_rgba",
+  "resolution": [128, 256],
+  "format": "rgba8",
+  "encoding": "srgb_texture",
+  "mipmaps": true,
+  "alphaMode": "straight",
+  "validation": {
+    "nonUniform": true,
+    "transparentBorderPixels": 2
+  }
+}

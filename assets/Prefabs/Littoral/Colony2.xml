@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<node id="2">
+  <attribute name="Name" value="LittoralColony2" />
+  <component type="StaticModel" id="3">
+    <attribute name="Model" value="Model;uuid://CxWgiSrQPE2VRLXXEVd3xx0Z" />
+    <attribute name="Material" value="Material;uuid://FsWTITUe0ly0buho-d36say6" />
+    <attribute name="Cast Shadows" value="true" />
+  </component>
+</node>

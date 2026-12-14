@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Watch.shader" />
+    <surfacetexture name="quarters" texture="Surface/Quarters.png" type="Texture2D" />
+    <parameter name="lamp" value="2.83 0.99 0.23" />
+</material>

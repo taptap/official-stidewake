@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Sky.shader" />
+    <surfacetexture name="layer_map" texture="Surface/Stratus.png" type="Texture2D" />
+    <parameter name="exposure" value="1.08" />
+</material>

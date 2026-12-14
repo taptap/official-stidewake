@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<node id="2">
+    <attribute name="Name" value="Kestrel" />
+    <component type="StaticModel" id="3">
+        <attribute name="Model" value="Model;uuid://AJYfEZYdNlrUFoq59kD4COKp" />
+        <attribute name="Material" value="Material;uuid://FW33yYXO9SR-bzfcZWnSopb2;uuid://C8K0ubV8pAxkTxmc_EEG6upB;uuid://HkbtQXlj-lIdQFfaqJ5J7nB7;uuid://EeqLGW9NDBbB6pFhqw2HTuRl;uuid://CYtHCZG_5ZUYvW5cLf5-ozCh;uuid://HsDYMTR9O_yW5z3jmaE2gu_y;uuid://CT6NMaQEds_Afa24hzeb37Cy;uuid://EY-8yUgc465-j_t1KXuyAv55;uuid://HfP34TG5nSMq4UrAYsEZHG6b;uuid://A7qPQWFlFeXjTqq_CDciKngy;uuid://C5oNOc4YcTdgSs-sWUKS790h;uuid://AhmsyV8n1J9aIqMo48M5galD;uuid://BTcjSaKhe6fpuW9B2WY5WDGY;uuid://B-Ke8RzaI4m8slU7pRN2Xpg-" />
+        <attribute name="Cast Shadows" value="true" />
+    </component>
+</node>

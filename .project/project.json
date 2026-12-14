@@ -1,0 +1,24 @@
+{
+  "$schema": "../schemas/project.schema.json",
+  "project_id": "tidewake",
+  "author": {
+    "id": "fangyu"
+  },
+  "entry": "main.lua",
+  "version": "1.0.0",
+  "taptap_publish": {
+    "title": "",
+    "description": "",
+    "category": "",
+    "screen_orientation": "landscape",
+    "collection_type": "sce",
+    "trial_note": "",
+    "app_platforms": "1,2"
+  },
+  "assets": {
+    "icon": "",
+    "screenshots": [],
+    "promotional_image": ""
+  },
+  "name": "tidewake"
+}

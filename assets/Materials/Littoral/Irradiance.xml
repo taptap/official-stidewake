@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Caustic.shader" />
+    <surfacetexture name="density" texture="Surface/Refraction.png" type="Texture2D" />
+</material>

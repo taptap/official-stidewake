@@ -1,0 +1,5 @@
+<cube name="DuskSpecularHDR.dds">
+    <mipmap enable="false" />
+    <quality low="0" />
+    <srgb enable="false" />
+</cube>

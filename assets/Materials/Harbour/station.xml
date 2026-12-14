@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8'?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Station.shader" />
+    <surfacetexture name="enamel" texture="Surface/Station.png" type="Texture2D" />
+</material>

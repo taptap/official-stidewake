@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Pelagic.shader" />
+    <parameter name="tide" value="0 1 1" />
+    <surfacetexture name="skin" texture="Surface/Coralline.png" type="Texture2D" />
+</material>

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Marine.shader" />
+    <surfacetexture name="alloy_map" texture="Surface/Alloy.png" type="Texture2D" />
+    <surfacetexture name="beads" texture="Surface/Condensate.png" type="Texture2D" />
+    <parameter name="pigment" value="0.005 0.011 0.016" />
+    <parameter name="finish" value="0.51 0.09 2" />
+</material>

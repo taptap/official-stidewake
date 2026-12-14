@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<materialx version="1.39" colorspace="lin_rec709">
+  <nodegraph name="NG_RainStreak">
+    <texcoord name="uv" type="vector2">
+      <input name="index" type="integer" value="0" />
+    </texcoord>
+    <subtract name="centered_uv" type="vector2">
+      <input name="in1" type="vector2" nodename="uv" />
+      <input name="in2" type="vector2" value="0.5, 0.5" />
+    </subtract>
+    <extract name="centered_u" type="float">
+      <input name="in" type="vector2" nodename="centered_uv" />
+      <input name="index" type="integer" value="0" />
+    </extract>
+    <multiply name="u_normalized" type="float">
+      <input name="in1" type="float" nodename="centered_u" />
+      <input name="in2" type="float" value="2.0" />
+    </multiply>
+    <multiply name="u_squared" type="float">
+      <input name="in1" type="float" nodename="u_normalized" />
+      <input name="in2" type="float" nodename="u_normalized" />
+    </multiply>
+    <multiply name="exponent" type="float">
+      <input name="in1" type="float" nodename="u_squared" />
+      <input name="in2" type="float" value="-3.0" />
+    </multiply>
+    <exp name="width_falloff" type="float">
+      <input name="in" type="float" nodename="exponent" />
+    </exp>
+    <extract name="v" type="float">
+      <input name="in" type="vector2" nodename="uv" />
+      <input name="index" type="integer" value="1" />
+    </extract>
+    <multiply name="v_radians" type="float">
+      <input name="in1" type="float" nodename="v" />
+      <input name="in2" type="float" value="3.14159265" />
+    </multiply>
+    <sin name="length_falloff" type="float">
+      <input name="in" type="float" nodename="v_radians" />
+    </sin>
+    <multiply name="streak_shape" type="float">
+      <input name="in1" type="float" nodename="width_falloff" />
+      <input name="in2" type="float" nodename="length_falloff" />
+    </multiply>
+    <!-- A two-pixel transparent border at 128x256, fading to the original curve by pixel four. -->
+    <absval name="abs_centered_uv" type="vector2">
+      <input name="in" type="vector2" nodename="centered_uv" />
+    </absval>
+    <subtract name="edge_distance" type="vector2">
+      <input name="in1" type="vector2" value="0.5, 0.5" />
+      <input name="in2" type="vector2" nodename="abs_centered_uv" />
+    </subtract>
+    <smoothstep name="edge_fade" type="vector2">
+      <input name="in" type="vector2" nodename="edge_distance" />
+      <input name="low" type="vector2" value="0.015625, 0.0078125" />
+      <input name="high" type="vector2" value="0.03125, 0.015625" />
+    </smoothstep>
+    <extract name="u_fade" type="float">
+      <input name="in" type="vector2" nodename="edge_fade" />
+      <input name="index" type="integer" value="0" />
+    </extract>
+    <extract name="v_fade" type="float">
+      <input name="in" type="vector2" nodename="edge_fade" />
+      <input name="index" type="integer" value="1" />
+    </extract>
+    <multiply name="border_fade" type="float">
+      <input name="in1" type="float" nodename="u_fade" />
+      <input name="in2" type="float" nodename="v_fade" />
+    </multiply>
+    <multiply name="opacity" type="float">
+      <input name="in1" type="float" nodename="streak_shape" />
+      <input name="in2" type="float" nodename="border_fade" />
+    </multiply>
+    <!-- Straight alpha: keep RGB white even in transparent texels. -->
+    <combine2 name="rgba_value" type="color4">
+      <input name="in1" type="color3" value="1.0, 1.0, 1.0" />
+      <input name="in2" type="float" nodename="opacity" />
+    </combine2>
+    <output name="out_rgba" type="color4" nodename="rgba_value" />
+  </nodegraph>
+</materialx>

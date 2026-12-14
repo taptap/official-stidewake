@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<node id="2">
+    <attribute name="Name" value="Sky" />
+    <component type="Skybox" id="3">
+        <attribute name="Model" value="Model;Models/Box.mdl" />
+        <attribute name="Material" value="Material;uuid://HXUZGSBTdlX3bVqiu9Atq4nV" />
+    </component>
+</node>

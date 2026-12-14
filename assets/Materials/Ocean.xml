@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Ocean.shader" />
+    <surfacetexture name="lace_map" texture="Surface/Spindrift.png" type="Texture2D" />
+</material>

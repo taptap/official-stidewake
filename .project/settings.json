@@ -1,0 +1,53 @@
+{
+  "$schema": "../schemas/settings.schema.json",
+  "sources": {
+    "engine": {
+      "tag": "latest"
+    },
+    "engine-res": {
+      "tag": "latest"
+    },
+    "official-res": {
+      "tag": "latest"
+    }
+  },
+  "build": {
+    "generate_fs_path": true,
+    "output_dir": "../dist",
+    "asset_dirs": [
+      "../packages",
+      "../scripts",
+      "../assets"
+    ],
+    "asset_ignores": [
+      "../.cache",
+      "../.build",
+      "../dist",
+      "../.project",
+      "../.emmylua",
+      "../docs",
+      "../assets/TextureGen/Source",
+      "../engine-docs",
+      "../plugin-docs",
+      "../editor-docs",
+      "../examples",
+      "../schemas",
+      "../templates",
+      "../urhox-libs",
+      "../.claude",
+      "../.codex",
+      "../.cursor",
+      "../.gemini",
+      "../logs",
+      "../tools",
+      "../.cli",
+      "../.claude",
+      "../.codex",
+      "../.cursor",
+      "../.gemini",
+      "../.installer",
+      "../.tmp",
+      "**/*_Original.*"
+    ]
+  }
+}

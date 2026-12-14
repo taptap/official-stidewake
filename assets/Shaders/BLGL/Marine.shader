@@ -1,0 +1,67 @@
+// Coated alloy and carbon. Material-space triplanar
+// projection stays fixed to the hull in motion. UV.r stores baked accessibility.
+shader_type spatial;
+render_mode shading_model_pbr;
+uniform vec3 sun_vec=vec3(.3,.2,.9);
+uniform vec3 zenith=vec3(.27,.48,.56);
+uniform sampler2D alloy_map : filter_linear_mipmap, repeat_enable;
+uniform sampler2D beads : filter_linear_mipmap, repeat_enable;
+uniform float rain=0.;
+uniform float detail_amount=1.0;
+uniform vec3 pigment = vec3(.3,.14,.07);
+uniform vec3 finish = vec3(.28,.3,0.0);
+varying vec3 rest;
+varying vec3 side;
+varying vec3 basisX;
+varying vec3 basisY;
+void vertex() {
+    rest=VERTEX;
+    side=NORMAL;
+    basisX=(MODEL_MATRIX*vec4(1.0,0.0,0.0,0.0)).xyz;
+    basisY=(MODEL_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz;
+}
+void fragment() {
+    vec3 p=rest*.63;
+    vec3 mask=pow(abs(side),vec3(5.0));
+    mask/=max(dot(mask,vec3(1.0)),.001);
+    vec4 x=texture(alloy_map,p.zy+vec2(.77,.33));
+    vec4 y=texture(alloy_map,p.xz);
+    vec4 z=texture(alloy_map,p.xy);
+    vec4 tex=x*mask.x+y*mask.y+z*mask.z;
+    vec3 scratch=(vec3(0.0,x.g-.5,x.r-.5)*mask.x+vec3(y.r-.5,0.0,y.g-.5)*mask.y+vec3(z.r-.5,z.g-.5,0.0)*mask.z);
+    vec3 delta=basisX*scratch.x+basisY*scratch.y+cross(basisX,basisY)*scratch.z;
+    float contact=clamp(.32+.68*sqrt(max(UV.x,0.0)),0.0,1.0);
+    float abrasion=tex.b+.091*UV.y+.095*(1.-contact);
+    float edge=smoothstep(.693,.959,abrasion);
+    float pits=smoothstep(.87,.996,abrasion);
+    float wet=1.0-smoothstep(.31,1.37,VERTEX.y+.26*(tex.a-.5));
+    float rubber=step(1.5,finish.z);
+    vec3 base=pigment*(.85+tex.a*.32);
+    float wear=1.-rubber;
+    base=mix(base,vec3(.076,.038,.018),edge*.48*wear);
+    base=mix(base,vec3(.29,.33,.34),pits*wear);
+    vec4 drops=texture(beads,rest.zy*.82)*mask.x+texture(beads,rest.xz*.82)*mask.y+texture(beads,rest.xy*.82)*mask.z;
+    float film=(.047+rain*.84)*(1.-rubber*.76);
+    vec3 basisZ=cross(basisX,basisY);
+    vec3 bead=(basisX*(mask.z+mask.y)+basisZ*mask.x)*(drops.r-.5)+(basisY*(mask.x+mask.z)+basisZ*mask.y)*(drops.g-.5);
+    float coarseness=(tex.a-.45)*.23+edge*.18;
+    ALBEDO=base*(.56+.44*contact)*(1.0-wet*.33);
+    NORMAL=normalize(NORMAL+detail_amount*(delta*(1.28+rubber*.48)+bead*film*1.19));
+    ROUGHNESS=clamp(finish.x+coarseness-.105*wet+film*(.09*drops.a-.12*drops.b-.13),.048,.88);
+    METALLIC=mix(finish.y,.86,pits*wear);
+    SPECULAR=.65;
+    vec3 eye=normalize(CAMERA_POSITION_WORLD-VERTEX);
+    vec3 reflected=reflect(-eye,NORMAL);
+    float grazing=pow(1.-clamp(dot(eye,NORMAL),0.,1.),4.);
+    float horizon=1.-smoothstep(.04,.38,abs(reflected.y));
+    float pearl=pow(max(0.,dot(reflected,sun_vec)),151.);
+    float gleam=pow(max(0.,dot(reflected,sun_vec)),21.);
+    float coat=(1.-rubber)*(.93-clamp(finish.x+coarseness,.06,.89));
+    vec3 coatLight=zenith*(.005+.141*grazing+.037*horizon)*coat;
+    EMISSION=coatLight+vec3(1.,.654,.37)*(pearl*1.41+gleam*.116)*coat*zenith.z;
+    AO=mix(1.0,contact,detail_amount);
+    ALBEDO=mix(pigment,ALBEDO,detail_amount);
+    ROUGHNESS=mix(finish.x,ROUGHNESS,detail_amount);
+    METALLIC=mix(finish.y,METALLIC,detail_amount);
+    EMISSION*=detail_amount;
+}

@@ -1,0 +1,23 @@
+// AnimatedModel binds the bone palette at unit 3, after base, ORM and normal.
+uniform sampler2D bone_palette_slot;
+uniform sampler2D diffusion_lut : filter_linear, repeat_disable;
+uniform sampler2D pore_map : filter_linear_mipmap, repeat_enable;
+uniform float sss_strength = 0.8;
+uniform float pore_strength = 1.0;
+
+// The deferred pass already lights the skin. Apply only the RGB difference
+// between the preintegrated profile and Lambert, not a second diffuse lobe.
+vec3 skinDiffusion(vec3 n, vec3 p, vec3 lightDir, vec3 radiance, float mask) {
+    float curvature = length(fwidth(n)) / max(length(fwidth(p)), 0.0001);
+    // Limit variation across the decimated mesh, especially during a blink.
+    float width = 0.32 + 0.30 * smoothstep(0.4, 6.0, curvature);
+    vec2 uv = vec2(0.5 + 0.5 * dot(n, lightDir), width);
+    vec3 delta = (texture(diffusion_lut, uv).rgb - vec3(128.0 / 255.0)) * 0.4;
+    return delta * radiance * (0.31831 * sss_strength * mask);
+}
+
+vec3 skinPores(vec2 uv, float mask) {
+    // Subpixel pits must not sparkle when the head turns.
+    float fade = 1.0 - smoothstep(0.006, 0.021, length(fwidth(uv)));
+    return (texture(pore_map, uv).rgb - vec3(0.5)) * (mask * pore_strength * fade);
+}

@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Shafts.shader" />
+    <surfacetexture name="drift_field" texture="Surface/Coralline.png" type="Texture2D" />
+    <surfacetexture name="flux_map" texture="Surface/Flux.png" type="Texture2D" />
+</material>

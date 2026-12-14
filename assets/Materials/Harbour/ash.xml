@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Salt.shader" />
+    <parameter name="pigment" value="0.168 0.24 0.24" />
+    <parameter name="finish" value="0.58 0.36 0" />
+</material>

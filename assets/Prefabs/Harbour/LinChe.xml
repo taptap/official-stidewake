@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<node id="2">
+    <attribute name="Name" value="LinChe" />
+    <attribute name="Position" value="0 -15.05 0.08" />
+    <attribute name="Scale" value="10.95 10.95 10.95" />
+    <component type="AnimatedModel" id="3">
+        <attribute name="Model" value="Model;uuid://FgS7SZKdMsG29YIt7TRVLPay" />
+        <attribute name="Material" value="Material;uuid://FllxMYhti-W6M5duq5t19J9d;uuid://FtKzIS37-BPfzcKL3STT2ZVf;uuid://GZHHmc0hNnKT-U_465b57HKP;uuid://Fjwe0YKkiNoME37WtUAZM6kO;uuid://EIHvebN6k0WzwpH9JtYOOsNb;uuid://DoK0iRy93a6K0XKsZTyXTzeA" />
+        <attribute name="Cast Shadows" value="true" />
+    </component>
+</node>

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<node id="2">
+    <attribute name="Name" value="Aerostat" />
+    <component type="StaticModel" id="3">
+        <attribute name="Model" value="Model;uuid://AKMTWfYRrWg7X22wfZn5G6nm" />
+        <attribute name="Material" value="Material;uuid://Bj3vgXcDVUaj_aXgrxXC5snh;uuid://Bxv3kV08v4UFZlnhQjAgaZIa;uuid://CTDzKcRG9gEKGhu3u-lIEiuK;uuid://HaQH8QW2uIbOkubVl_gdkkq2;uuid://AGjCocqb-4t4ofyHGLpyzGMz;uuid://GJSWgejDcaIJehbUcbNlPqQQ;uuid://EwpTUQ3SnZQ85G2pMrTbxAD9;uuid://CT6NMaQEds_Afa24hzeb37Cy;uuid://C5oNOc4YcTdgSs-sWUKS790h;uuid://CYtHCZG_5ZUYvW5cLf5-ozCh" />
+        <attribute name="Cast Shadows" value="true" />
+    </component>
+</node>

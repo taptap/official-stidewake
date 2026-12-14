@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Canvass.shader" />
+    <surfacetexture name="woodcut" texture="Surface/Petrel.png" type="Texture2D" />
+    <parameter name="canvas" value="0.74 0.053 0.015" />
+    <parameter name="dye" value="0.95 0.793 0.451" />
+</material>

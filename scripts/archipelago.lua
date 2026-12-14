@@ -1,0 +1,282 @@
+local P=require("parts")
+---@type table<string, string[]|number[][]>
+local C=require("catalog")
+for k,v in pairs(require("depths")) do C[k]=v end
+for k,v in pairs(require("breakwater")) do C[k]=v end
+for k,v in pairs(require("life")) do C[k]=v end
+for k,v in pairs(require("props")) do C[k]=v end
+for k,v in pairs(require("atoll")) do C[k]=v end
+C.Kestrel=require("kestrel")
+local A=require("atmosphere")
+local O=require("ocean")
+local V=Vector3
+---@class TideWorld
+---@field veil Node
+---@field screen Node
+---@field sunshafts Material
+---@field drift Node
+---@field diver Node
+---@field subLight Light
+---@field submix SoundSource
+---@field flatWake? boolean
+---@field flatSea? boolean
+---@field simpleHull? boolean
+local W={blocks={},fans={},gulls={},nodes={},lamps={},loot={},towns={},sites={},t=0}
+-- Gamma albedos, perceptual roughness, metalness, HDR emission
+---@type table<string, { [integer]: number }>
+local colors={
+ pearl={.791,.763,.657,.605,.22},tidalGlass={.046,.241,.273,.213,.517},
+ driftwood={.534,.317,.18,.687,.041},bark={.241,.118,.06,.82,.0},
+ lantern={1,.271,.021,.34,0,3.12,.526,.066},
+ moss={.087,.45,.44,.55,.29},portlight={1,.41,.08,.32,0,1.43,.484,.16},
+ kelp={.046,.46,.355,.49,.06},iron={.17,.224,.252,.49,.57},tar={.046,.076,.09,.56,.24},bone={.82,.795,.69,.49,.21},
+ ash={.41,.49,.49,.58,.36},stone={.153,.187,.178,.88,0},nickel={.49,.58,.60,.34,.72},
+ glass={.029,.125,.16,.105,.43},glaze={.095,.205,.24,.29,.49},
+ flare={1,.263,.053,.36,.18},rust={.56,.181,.072,.71,.19},ochre={1,.57,.063,.45,.19},
+ warm={1,.76,.33,.28,0,2.62,1.31,.401},red={1,.1,.02,.19,0,9,.18,.03},
+ amber={1,.56,.03,.23,0,10,2.36,.06},aqua={.06,.91,.94,.2,0,.046,1.97,2.27},cyan={.64,1,1,.17,0,.483,3.76,4.15}}
+local mats={}
+local harbourModels={Kestrel=true,Haven0=true,Haven1=true,Aerostat=true,Relay=true}
+local function model(name,x,y,z,scale,turn,roll,r)
+    local n=W.scene:CreateChild(name)
+    if harbourModels[name] then
+        P.LoadHarbour(n,name,C[name] --[[@as string[] ]])
+    else
+        local sm=n:CreateComponent("StaticModel")
+        sm.model=assert(cache:GetResource("Model","Models/"..name..".mdl"),name)
+        for i,k in ipairs(C[name]) do sm:SetMaterial(i-1,mats[k]) end
+        sm.castShadows=name~="Gull"
+        if name=="Quay" or name=="SkyGarden0" or name=="SkyGarden1" or name=="Coppice" then
+            sm.drawDistance=643;sm.shadowDistance=241
+        end
+    end
+    n.position=V(x,y,z);n.rotation=Quaternion(0,turn or 0,roll or 0)
+    n:SetScale(scale or 1)
+    if r then table.insert(W.blocks,{x=x,z=z,r=r}) end
+    return n
+end
+local function light(parent,x,y,z,color,range,power)
+    local n=parent:CreateChild("Marker")
+    n.position=V(x,y,z)
+    local l=n:CreateComponent("Light")
+    l.lightType=LIGHT_POINT;l.color=color;l.range=range;l.brightness=power
+    l.affectVolumetricFog=true;l.volumetricFogIntensity=.54
+    return l
+end
+function W.create()
+    math.randomseed(722)
+    renderer:SetHDRRendering(true)
+    renderer:SetShadowQuality(SHADOWQUALITY_PCF_24BIT)
+    renderer:SetShadowMapSize(2048)
+    renderer:SetVolumetricFogFroxelEnabled(true)
+    renderer:SetVolumetricFogQuality(VOLUMETRIC_FOG_QUALITY_ULTRA)
+    local scene=Scene();W.scene=scene
+    scene:CreateComponent("Octree")
+    A.tod=17.51;A.autoWeather=false;A.timeRunning=false
+    A.Create(scene)
+    for k,c in pairs(colors) do
+        if c[6] or k=="glass" then
+            mats[k]=P.Material(Color(c[1],c[2],c[3]),c[4],c[5],c[6] and V(c[6],c[7],c[8]))
+        else
+            local m=Material:new()
+            assert(m:SetSurfaceShader("Shaders/BLGL/Salt.shader"))
+            mats[k]=m
+            m:SetShaderParameter("pigment",Variant(V(c[1]^2,c[2]^2,c[3]^2)))
+            m:SetShaderParameter("finish",Variant(V(c[4],c[5],(k=="glaze" or k=="tidalGlass") and 1 or 0)))
+        end
+    end
+    C.Spume={"spray"}
+    mats.spray=Material:new()
+    assert(mats.spray:SetSurfaceShader("Shaders/BLGL/Spindrift.shader"))
+    W.lace=assert(cache:GetResource("Texture2D","Surface/Spindrift.png"))
+    mats.spray:SetSurfaceTexture("lace_map",W.lace)
+    W.liveMaterials={}
+    local function surface(key,path)
+        local mat=Material:new()
+        assert(mat:SetSurfaceShader("Shaders/BLGL/"..path..".shader"))
+        mats[key]=mat;W.liveMaterials[#W.liveMaterials+1]=mat
+        return mat
+    end
+    for k,v in pairs({undergrowth=V(.061,.151,.067),needles=V(.164,.337,.078),tips=V(.469,.564,.119)}) do
+        surface(k,"Canopy"):SetShaderParameter("leaf",Variant(v))
+    end
+    for _,k in ipairs({"vermilion","saffron","teal","linen","portlight","glass","pennant","airpost","cyan"}) do
+        W.liveMaterials[#W.liveMaterials+1]=assert(cache:GetResource("Material","Materials/Harbour/"..k..".xml"))
+    end
+    surface("outflow","Overflow"):SetSurfaceTexture("spray_map",W.lace)
+    W.spray=model("Spume",0,0,0)
+    W.spray:GetComponent("StaticModel").castShadows=false
+    W.boat=model("Kestrel",0,0,0)
+    W.coatings={}
+    for _,k in ipairs({"rescue","ceramic","carbon","enamel","visor","titanium","brass","canary"}) do
+        W.coatings[#W.coatings+1]=assert(cache:GetResource("Material","Materials/Harbour/"..k..".xml"))
+    end
+    for _,i in ipairs({-1,1}) do light(W.boat,i*1.8,.73,-5.15,Color(.1,.86,1),4,2.6) end
+    light(W.boat,0,3.64,4.23,Color(.47,.83,1),6.7,4.7)
+    light(W.boat,0,3.62,-3.67,Color(1,.79,.59),6.95,8.4)
+    light(W.boat,0,2.78,-2.54,Color(1,.53,.22),2.65,1.28)
+    local halo=model("Halo",-36,68,418,1,-19,-9)
+    for _,i in ipairs({-1,1}) do
+        local pt=V(-36+i*97,0,418+i*33)
+        table.insert(W.blocks,{x=pt.x,z=pt.z,r=18})
+    end
+    for i,a in ipairs({{-42,39,-18},{48,87,-35},{-280,-124,46},{-309,-112,5},{391,353,-58},{46,866,12},{-570,606,28},{-540,627,16}}) do
+        local n=model(i%2==0 and "Haven1" or "Haven0",a[1],0,a[2],1,a[3],0,16)
+        if i%2==1 then model("Quay",a[1],0,a[2],1,a[3]) end
+        table.insert(W.towns,{x=a[1],z=a[2]})
+        light(n,0,6,-9,Color(1,.38,.092),16,11)
+        light(n,-8,6,-10,Color(1,.58,.18),10,9)
+        light(n,7,3,-10,Color(.18,.72,1),11,8)
+        light(n,5,8,-11,Color(1,.43,.16),9,18)
+        light(n,-5,4,-12,Color(1,.51,.24),9,18)
+    end
+    for j,v in ipairs({{15,178,"末班车站"},{-390,461,"风机墓场"},{391,627,"白礁医院"},{-36,419,"方舟中继"}}) do
+        local n=model("Relay",v[1],0,v[2],1,0,0,5)
+        W.sites[j]={x=v[1],z=v[2],name=v[3],node=n}
+        W.lamps[j]=light(n,0,14.3,0,Color(.05,.84,1),21,6)
+    end
+    for j,v in ipairs({{7,72},{-125,255},{-241,363},{-412,540},{-228,636},{-112,531},{99,538},{252,625},{330,475},{210,213},{172,-104},{-182,-54},{-531,104},{-12,790},{490,189},{-416,328}}) do
+        W.loot[j]={x=v[1],z=v[2],node=model("Supply",v[1],0,v[2],1,j*33)}
+    end
+    local function tower(i,x,z,k,roll,turn)
+        model("Spire"..i,x,-7,z,k,turn,roll,18*k)
+        if i<4 and math.abs(x)<490 and z<767 then model("Shell"..i,x,-7,z,k,turn,roll) end
+    end
+    model("Arcology0",-85,-1,100,.91,-32,-3.5,16.98)
+    model("Arcology1",115,-1,152,1.07,9,1.4,23.76)
+    tower(3,-121,141,.58,11,32);tower(2,155,153,.72,-3,46)
+    for _,p in ipairs({{-441,315,.83,33,1},{257,609,.74,-41,0},{-291,-148,.89,-121,0}}) do
+        model("Arcology"..p[5],p[1],-1,p[2],p[3],p[4],0,p[3]*18)
+    end
+    for j=-6,6 do
+        if j~=-2 and j~=2 and j~=3 then
+            model("Rail",j*52-22,0,222,1,0,0,5)
+            model("Gantry",j*52-22,0,222)
+            if j>=-3 and j<=4 then model(j==0 and "SkyGarden1" or "SkyGarden0",j*52-22,0,222) end
+        end
+    end
+    model("CityLine",-74,0,222)
+    for j=1,68 do
+        local side=j%2==0 and 1 or -1
+        local x=math.random(4,12)*44*side+math.random(-7,7)
+        local z=math.random(-4,17)*47
+        if math.abs(x)>305 and z>250 then z=z+620 end
+        local free=true
+        for _,b in ipairs(W.blocks) do if (x-b.x)^2+(z-b.z)^2<(b.r+28)^2 then free=false end end
+        if free then tower(j%7,x,z,math.random(50,144)/100,math.random(-16,16),j*17) end
+    end
+    for j=1,18 do
+        local a=j*2.4; local r=math.random(840,1184)
+        local k=math.random(84,211)*.01
+        local n=model("Hinterland",math.sin(a)*r,-3,360+math.cos(a)*r,k,39*j)
+        for _,f in ipairs(C.footprints) do
+            local pt=n.position+n.rotation*V(f[1]*k,0,f[2]*k)
+            table.insert(W.blocks,{x=pt.x,z=pt.z,r=f[3]*k})
+        end
+    end
+    for i=1,13 do
+        local x=-322-(i%4)*98;local z=204+math.floor(i/4)*144+(i%4)*32
+        if i~=4 then
+            local n=model("Wind",x,0,z,1,24,0,5)
+            W.fans[i]=model("Blades",x-1.7,66,z-3.7,1,24,i*73)
+        end
+    end
+    for i=1,28 do
+        local x=306+i%5*83;local z=407+math.floor(i/5)*82+math.sin(i*3)*28
+        if (x-391)^2+(z-627)^2>2400 then model("Reef",x,-1,z,1,37*i,0,21);if i%3==1 then model("Coppice",x,1,z,1,37*i) end end
+    end
+    -- The two rescue outcomes share the same pier, but change the navigable world.
+    W.fleet={}
+    require("marine").build(W,light,mats)
+    require("tidal").create(W,model,light,mats)
+    for i=1,9 do
+        local n=model("Petrel",0,-35,0,1)
+        light(n,0,3.5,3.1,Color(1,.53,.18),13,13)
+        P.Add(n,"Sphere",mats.warm,V(0,2.82,1.32),.85)
+        W.fleet[i]=n
+    end
+    W.refuge=model("Cradle",-36,-43,467,1.85)
+    light(W.refuge,0,5,-6,Color(.26,.84,1),22,15)
+    W.pier={x=-36,z=467,r=-10}
+    table.insert(W.blocks,W.pier)
+    W.blimp=model("Aerostat",0,0,0,1.21,59)
+    for i=1,32 do W.gulls[i]=model("Gull",0,0,0,1.18) end
+    O.Create(scene)
+    W.cam=scene:CreateChild("Director");W.eye=W.cam:CreateComponent("Camera")
+    require("marine").cameraFX(W)
+    W.eye.farClip=2750;W.eye.nearClip=.18;W.eye.fov=52
+    W.dof=W.cam:CreateComponent("DepthOfField")
+    W.dof.quality=DOF_QUALITY_HIGH;W.dof.maxBlur=3.4
+    W.dof.bokehBrightness=.28;W.dof.farBlurScale=.48;W.dof.enabled=false
+    renderer:SetViewport(0,Viewport:new(scene,W.eye))
+    require("cast").create(W)
+end
+function W.tick(dt,g)
+    W.t=W.t+dt
+    local t=W.t
+    local s=A.Update(dt,W.cam.position)
+    local w=s.weather
+    local light=Variant(V(t,s.dayMix+.49*s.golden,w))
+    for _,m in ipairs(W.liveMaterials) do m:SetShaderParameter("season",light) end
+    local materialChange=W.lastSimple~=W.simpleHull
+    local sky=V(.59,.79,.86)*(.16+.92*s.dayMix-.07*w)+s.mainRadiance*.061
+    for _,m in ipairs(W.coatings) do
+        if materialChange then m:SetShaderParameter("detail_amount",Variant(W.simpleHull and 0.0 or 1.0)) end
+        m:SetShaderParameter("sun_vec",Variant(s.mainDir))
+        m:SetShaderParameter("zenith",Variant(sky))
+        m:SetShaderParameter("rain",Variant(A.dry and 0.0 or A.wet))
+    end
+    W.lastSimple=W.simpleHull
+    O.heightScale=W.flatSea and 0 or .69+.54*w; O.choppiness=W.flatSea and 0 or 1.41+w*.29
+    O.Update(t,W.cam.position,{vessel=Vector2(g.x,g.z),course=Vector2(math.sin(math.rad(g.yaw)),math.cos(math.rad(g.yaw))),throttle=W.flatWake and 0 or math.min(1,math.abs(g.speed)*.073),scan_radius=g.ping or -5,water_color=V(.002,.034,.047),scatter_color=V(.005,.064,.076)*(.08+.92*s.dayMix),
+        sun_direction=s.mainDir,sun_radiance=s.mainRadiance,foam_threshold=.39-.14*w,rain=w})
+    local elev,sx,sz=require("spectrum").sample(g.x,g.z,t,O.heightScale)
+    local heading=math.rad(g.yaw)
+    local a,b=math.sin(heading),math.cos(heading)
+    local pitch=-math.deg(math.atan(sx*a+sz*b))*.62-g.speed*.081
+    local roll=math.deg(math.atan(sx*b-sz*a))*.78-g.bank
+    W.boat.position=V(g.x,elev-.102+math.abs(g.speed)*.0019,g.z)
+    W.boat.rotation=Quaternion(pitch,g.yaw,roll)
+    local power=math.min(1,math.max(0,(g.speed-1)*.057))
+    W.spray.enabled=not W.flatWake and power>0 and not g.submerged
+    if W.spray.enabled then
+        W.spray.position=V(g.x,elev,g.z);W.spray.rotation=Quaternion(0,g.yaw,0)
+        mats.spray:SetShaderParameter("cycle",Variant(V(t,power,g.speed)))
+        mats.spray:SetShaderParameter("lighting",Variant(V(.34,.53,.58)*(.19+.81*s.dayMix)+s.mainRadiance*.094))
+    end
+    require("marine").tick(W,g,s,t)
+    if O.compact and W.diver.enabled then
+        A.zone:SetFogColor(Color(.013,.113,.146))
+        A.zone:SetDepthFogStart(2)
+        A.zone:SetDepthFogEnd(65)
+    end
+    require("tidal").tick(W,g,t,dt,s)
+    local decision=g.mode~="film" and g.ending or 0
+    local rise=g.mode=="ending" and math.min(1,(g.endClock or 0)/7.2) or 1
+    rise=rise*rise*(3-2*rise)
+    W.refuge:SetDeepEnabled(decision==2)
+    W.pier.r=decision==2 and 22 or -10
+    if decision==2 then W.refuge.position=V(-36,-25+26.5*rise,467) end
+    for i,n in ipairs(W.fleet) do
+        n:SetDeepEnabled(decision==1)
+        if decision==1 then
+            local dir=math.rad((i-5)*16)
+            local r=59+12*math.sin(i*4)+83*(1-rise)
+            n.position=V(-36+math.sin(dir)*r,.14*math.sin(i+t*1.82),419+math.cos(dir)*r)
+            n.rotation=Quaternion(0,180+math.deg(dir),2*math.sin(t+i))
+        end
+    end
+    W.blimp.position=V(-62+math.sin(t*.019)*138,85+math.sin(t*.35),339+math.sin(t*.019)*65)
+    for i,n in pairs(W.fans) do n.rotation=Quaternion(0,24,t*(13+i*.9)+i*73) end
+    for i,n in ipairs(W.gulls) do
+        local a=i*1.54+t*.117
+        n.position=V(28+math.cos(a)*(38+i),15+i*.56+math.sin(t*.94+i)*2,116+math.sin(a)*(38+i))
+        n.rotation=Quaternion(math.sin(i+t)*9,-math.deg(a),12+math.sin(t+i)*19)
+    end
+    for i,l in ipairs(W.lamps) do
+        l.brightness=4+math.sin(t*3+i)*3
+        l.color=(W.sites[i].done or decision>0) and Color(1,.36,.07) or Color(.05,.84,1)
+    end
+    for i,b in ipairs(W.loot) do b.node.position=V(b.x,.15*math.sin(t*2+i),b.z) end
+end
+return W

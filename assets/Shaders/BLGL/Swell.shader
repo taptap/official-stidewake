@@ -1,0 +1,89 @@
+// The ordinary opaque pass also works on devices without the HDR water pass.
+shader_type spatial;
+render_mode shading_model_pbr, cull_disabled;
+
+uniform sampler2D lace_map : filter_linear_mipmap, repeat_enable;
+uniform vec3 ocean_center = vec3(0.0);
+uniform vec3 water_color = vec3(.002,.034,.047);
+uniform vec3 scatter_color = vec3(.005,.064,.076);
+uniform vec3 sun_direction = vec3(.15,.23,.96);
+uniform vec3 sun_radiance = vec3(1.0);
+uniform float foam_threshold = .39;
+uniform float rain = 0.0;
+uniform vec2 vessel = vec2(0.0);
+uniform vec2 course = vec2(0.0,1.0);
+uniform float throttle = 0.0;
+uniform float scan_radius = -5.0;
+uniform float time_s = 0.0;
+uniform vec4 wave0 = vec4(0.0);
+uniform vec4 wave1 = vec4(0.0);
+uniform vec4 wave2 = vec4(0.0);
+uniform vec4 wave3 = vec4(0.0);
+uniform vec4 wave4 = vec4(0.0);
+uniform vec4 wave5 = vec4(0.0);
+uniform vec4 wave6 = vec4(0.0);
+uniform vec4 wave7 = vec4(0.0);
+varying vec3 swell;
+
+// (dh/dx, height, dh/dz), using the same phases as the hull and tow.
+vec3 wave(vec2 p, vec4 w) {
+    float a=dot(p,w.xy)+w.z;
+    vec2 gradient=-sin(a)*w.xy;
+    return vec3(gradient.x,cos(a),gradient.y)*w.w;
+}
+void vertex() {
+    vec2 s=VERTEX.xy*2.0;
+    vec2 p=ocean_center.xz+s*(73.0+2427.0*s*s*abs(s));
+    swell=wave(p,wave0)+wave(p,wave1)+wave(p,wave2)+wave(p,wave3)
+         +wave(p,wave4)+wave(p,wave5)+wave(p,wave6)+wave(p,wave7);
+    swell*=1.0-smoothstep(110.0,470.0,length(p-ocean_center.xz));
+    VERTEX=vec3(p.x,swell.y,p.y);
+    NORMAL=vec3(0.0,1.0,0.0);
+}
+void fragment() {
+    vec2 p=VERTEX.xz;
+    vec3 view=normalize(CAMERA_POSITION_WORLD-VERTEX);
+    float dist=length(CAMERA_POSITION_WORLD-VERTEX);
+    float fine=1.0-smoothstep(35.0,242.0,dist);
+    vec2 advect=p+swell.xz*1.4;
+    vec4 a=texture(lace_map,advect*.029+vec2(.009,.005)*time_s);
+    vec4 b=texture(lace_map,vec2(advect.y-.27*advect.x,advect.x+.27*advect.y)*.116+vec2(.021,.033)*time_s);
+    vec4 c=texture(lace_map,advect*vec2(.31,.64)+vec2(-.063,.137)*time_s);
+    vec2 chop=(a.xy-.5)*.42+(b.yx-.5)*.32+(c.xy-.5)*.36*fine;
+    vec2 slope=-swell.xz+chop*(.43+.57*fine)*(1.0+.7*rain);
+    vec2 offset=p-vessel;
+    float aft=-dot(offset,course);
+    float across=abs(dot(offset,vec2(course.y,-course.x)));
+    float age=clamp((aft+3.0)/48.0,0.0,1.0);
+    float drift=(a.b-.45)*3.0+swell.y*.74+.18*sin(aft*3.0-time_s*11.0);
+    float wash=exp(-abs(across-1.88-.264*aft+drift)/(.5+age*1.9))*smoothstep(-3.0,1.0,aft);
+    float churn=exp(-abs(across-1.75-drift*.4)/(.79+age*3.0))*smoothstep(3.8,5.1,aft);
+    float wake=clamp((wash*1.8+churn*1.62)*throttle*(1.0-age),0.0,1.0);
+    float trail=smoothstep(.4,1.35,wake+.61*b.a+.42*c.b+.59*a.b-.34)*min(1.0,wake*3.8);
+    float foam=smoothstep(foam_threshold,.78,swell.y*.34+length(slope)*.62)*smoothstep(.42,.89,c.a+.31*b.b);
+    vec2 jet=p-vec2(-23.7,215.45);
+    jet.x=abs(jet.x)-11.0;
+    float impact=length(jet)+1.7*(a.b-.43);
+    float boil=(1.0-smoothstep(1.0,8.0,impact))*(.5+.38*b.a+.3*sin(impact*4.13-time_s*4.3));
+    foam=clamp(max(foam,max(trail,boil)),0.0,1.0);
+    vec3 n=normalize(vec3(slope.x,1.0,slope.y)+vec3(b.x-.5,0.0,c.y-.5)*(wake+boil));
+    vec3 ray=reflect(-view,n);
+    float spec=max(0.0,dot(ray,normalize(sun_direction)));
+    float fresnel=pow(1.0-clamp(dot(view,n),0.0,1.0),4.0);
+    float day=clamp(sun_radiance.r*.33,0.0,1.0);
+    vec3 glitter=(pow(spec,1150.0)*2.9+pow(spec,98.0)*.145)*sun_radiance*(1.0-.89*rain);
+    vec3 sky=mix(vec3(.031,.074,.121),vec3(.26,.43,.61),day);
+    sky+=sun_radiance*pow(spec,6.0)*.096;
+    vec3 glow=sky*fresnel*.47+scatter_color*max(0.0,.24+swell.y)*.5+glitter;
+    if (CAMERA_POSITION_WORLD.y<0.0) {
+        n=-n;
+        glow=vec3(.014,.16,.21)*(.31+day)*(.57+.62*b.b+max(0.0,-view.y));
+    }
+    float ping=1.0-smoothstep(0.0,1.65,abs(length(offset)-scan_radius));
+    NORMAL=n;
+    ALBEDO=mix(water_color,vec3(.72,.82,.85),foam);
+    ROUGHNESS=mix(.103+rain*.09,.6,foam);
+    METALLIC=0.0;
+    SPECULAR=.32;
+    EMISSION=glow*(1.0-foam)+vec3(.23,.4,.42)*trail*(1.0-age)+vec3(.02,3.0,3.4)*ping;
+}
