@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Breakstone.shader" />
+    <surfacetexture name="aggregate" texture="Surface/Nacre.png" type="Texture2D" />
+    <surfacetexture name="sediment" texture="Surface/Coralline.png" type="Texture2D" />
+    <surfacetexture name="fouling" texture="Surface/Encrust.png" type="Texture2D" />
+</material>

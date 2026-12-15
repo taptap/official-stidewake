@@ -9,6 +9,8 @@ for k,v in pairs(require("atoll")) do C[k]=v end
 C.Kestrel=require("kestrel")
 local A=require("atmosphere")
 local O=require("ocean")
+local Wash=require("washback")
+local spectrum=require("spectrum")
 local V=Vector3
 ---@class TideWorld
 ---@field veil Node
@@ -16,6 +18,9 @@ local V=Vector3
 ---@field sunshafts Material
 ---@field drift Node
 ---@field silt CascadeParticleSystemInstance
+---@field breakers Node[]
+---@field saltMist Material
+---@field lampLevel? number
 ---@field waterLayers Material[]
 ---@field well Node
 ---@field wellLight Light
@@ -40,11 +45,17 @@ local colors={
  warm={1,.76,.33,.28,0,2.62,1.31,.401},red={1,.1,.02,.19,0,9,.18,.03},
  amber={1,.56,.03,.23,0,10,2.36,.06},aqua={.06,.91,.94,.2,0,.046,1.97,2.27},cyan={.64,1,1,.17,0,.483,3.76,4.15}}
 local mats={}
-local harbourModels={Kestrel=true,Haven0=true,Haven1=true,Aerostat=true,Relay=true}
+---@type table<Light, number>
+local workLights={}
+---@type Material[]
+local fixtures={}
+local harbourModels={Kestrel=true,Haven0=true,Haven1=true,Aerostat=true,Relay=true,
+    Rail=true,Gantry=true,CityLine=true,Halo=true,Spire4=true,Spire5=true,Spire6=true}
 local function model(name,x,y,z,scale,turn,roll,r)
     local n=W.scene:CreateChild(name)
     if harbourModels[name] then
         P.LoadHarbour(n,name,C[name] --[[@as string[] ]])
+        for _,lamp in ipairs(n:GetComponents("Light",true)) do workLights[lamp]=lamp.brightness end
     else
         local sm=n:CreateComponent("StaticModel")
         sm.model=assert(cache:GetResource("Model","Models/"..name..".mdl"),name)
@@ -78,6 +89,12 @@ function W.create()
     scene:CreateComponent("Octree")
     A.tod=17.51;A.autoWeather=false;A.timeRunning=false
     A.Create(scene)
+    W.lampLevel=nil
+    workLights={}
+    fixtures={}
+    for _,k in ipairs({"station","glaze"}) do
+        fixtures[#fixtures+1]=assert(cache:GetResource("Material","Materials/Harbour/"..k..".xml"))
+    end
     for k,c in pairs(colors) do
         if c[6] or k=="glass" then
             mats[k]=P.Material(Color(c[1],c[2],c[3]),c[4],c[5],c[6] and V(c[6],c[7],c[8]))
@@ -101,8 +118,9 @@ function W.create()
         mats[key]=mat;W.liveMaterials[#W.liveMaterials+1]=mat
         return mat
     end
-    for k,v in pairs({undergrowth=V(.061,.151,.067),needles=V(.164,.337,.078),tips=V(.469,.564,.119)}) do
-        surface(k,"Canopy"):SetShaderParameter("leaf",Variant(v))
+    for _,k in ipairs({"undergrowth","needles","tips"}) do
+        mats[k]=assert(cache:GetResource("Material","Materials/Harbour/"..k..".xml"))
+        W.liveMaterials[#W.liveMaterials+1]=mats[k]
     end
     for _,k in ipairs({"vermilion","saffron","teal","linen","portlight","glass","pennant","airpost","cyan"}) do
         W.liveMaterials[#W.liveMaterials+1]=assert(cache:GetResource("Material","Materials/Harbour/"..k..".xml"))
@@ -120,9 +138,21 @@ function W.create()
     light(W.boat,0,3.62,-3.67,Color(1,.79,.59),6.95,8.4)
     light(W.boat,0,2.78,-2.54,Color(1,.53,.22),2.65,1.28)
     local halo=model("Halo",-36,68,418,1,-19,-9)
+    -- The ring leans above its bearings; the fenders sit level at the waterline.
+    local facing=Quaternion(0,halo.rotation.yawAngle,0)
+    local breakers=assert(cache:GetResource("CascadeParticleSystem","Effects/Breakers/Breakers.effect"))
+    W.saltMist=assert(cache:GetResource("Material","Effects/Breakers/Breakers.material"))
+    W.liveMaterials[#W.liveMaterials+1]=W.saltMist
+    W.breakers={}
     for _,i in ipairs({-1,1}) do
         local pt=V(-36+i*97,0,418+i*33)
         table.insert(W.blocks,{x=pt.x,z=pt.z,r=18})
+        for k=-1,1 do
+            local pos=halo.position+facing*V(101*i+k*5.05,0,-13)
+            pos.y=0
+            local fx=assert(CascadeParticle.SpawnEmitterAtLocation(scene,breakers,pos,facing,V.ONE,false))
+            W.breakers[#W.breakers+1]=fx:GetNode()
+        end
     end
     for i,a in ipairs({{-42,39,-18},{48,87,-35},{-280,-124,46},{-309,-112,5},{391,353,-58},{46,866,12},{-570,606,28},{-540,627,16}}) do
         local n=model(i%2==0 and "Haven1" or "Haven0",a[1],0,a[2],1,a[3],0,16)
@@ -206,6 +236,9 @@ function W.create()
     W.blimp=model("Aerostat",0,0,0,1.21,59)
     for i=1,32 do W.gulls[i]=model("Gull",0,0,0,1.18) end
     O.Create(scene)
+    for i,key in ipairs(C.Halo --[[@as string[] ]]) do
+        if key=="swash" then Wash.create(halo:GetComponent("StaticModel"):GetMaterial(i-1)) end
+    end
     W.cam=scene:CreateChild("Director");W.eye=W.cam:CreateComponent("Camera")
     require("marine").cameraFX(W)
     W.eye.farClip=2750;W.eye.nearClip=.18;W.eye.fov=52
@@ -222,6 +255,12 @@ function W.tick(dt,g)
     local w=s.weather
     local light=Variant(V(t,s.dayMix+.49*s.golden,w))
     for _,m in ipairs(W.liveMaterials) do m:SetShaderParameter("season",light) end
+    if W.lampLevel~=s.lamps then
+        W.lampLevel=s.lamps
+        for l,power in pairs(workLights) do l.brightness=power*s.lamps end
+        local level=Variant(s.lamps)
+        for _,m in ipairs(fixtures) do m:SetShaderParameter("lamp_level",level) end
+    end
     local materialChange=W.lastSimple~=W.simpleHull
     local sky=V(.59,.79,.86)*(.16+.92*s.dayMix-.07*w)+s.mainRadiance*.061
     for _,m in ipairs(W.coatings) do
@@ -234,7 +273,8 @@ function W.tick(dt,g)
     O.heightScale=W.flatSea and 0 or .69+.54*w; O.choppiness=W.flatSea and 0 or 1.41+w*.29
     O.Update(t,W.cam.position,{vessel=Vector2(g.x,g.z),course=Vector2(math.sin(math.rad(g.yaw)),math.cos(math.rad(g.yaw))),throttle=W.flatWake and 0 or math.min(1,math.abs(g.speed)*.073),scan_radius=g.ping or -5,water_color=V(.002,.034,.047),scatter_color=V(.005,.064,.076)*(.08+.92*s.dayMix),
         sun_direction=s.mainDir,sun_radiance=s.mainRadiance,foam_threshold=.39-.14*w,rain=w})
-    local elev,sx,sz=require("spectrum").sample(g.x,g.z,t,O.heightScale)
+    Wash.tick(t,w,s.dayMix)
+    local elev,sx,sz=spectrum.sample(g.x,g.z,t,O.heightScale)
     local heading=math.rad(g.yaw)
     local a,b=math.sin(heading),math.cos(heading)
     local pitch=-math.deg(math.atan(sx*a+sz*b))*.62-g.speed*.081
@@ -249,6 +289,17 @@ function W.tick(dt,g)
         mats.spray:SetShaderParameter("lighting",Variant(V(.34,.53,.58)*(.19+.81*s.dayMix)+s.mainRadiance*.094))
     end
     require("marine").tick(W,g,s,t)
+    W.saltMist:SetShaderParameter("solar",Variant(s.mainDir))
+    W.saltMist:SetShaderParameter("radiance",Variant(s.mainRadiance))
+    local eye=W.cam.position
+    for _,node in ipairs(W.breakers) do
+        local p=node.position
+        node.enabled=not W.diver.enabled and not W.flatSea and (p-eye):LengthSquared()<192*192
+        if node.enabled then
+            p.y=spectrum.sample(p.x,p.z,t,O.heightScale)
+            node.position=p
+        end
+    end
     if O.compact and W.diver.enabled then
         A.zone:SetFogColor(Color(.013,.113,.146))
         A.zone:SetDepthFogStart(2)

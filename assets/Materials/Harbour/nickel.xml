@@ -1,6 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <material>
     <surfaceshader name="Shaders/BLGL/Salt.shader" />
+    <surfacetexture name="sheet" texture="Surface/Platework.png" type="Texture2D" />
+    <surfacetexture name="fouling" texture="Surface/Encrust.png" type="Texture2D" />
     <parameter name="pigment" value="0.24 0.336 0.36" />
-    <parameter name="finish" value="0.34 0.72 0" />
+    <parameter name="finish" value="0.34 0.72 -1" />
 </material>

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<node id="2">
+    <attribute name="Name" value="Rail" />
+    <component type="StaticModel" id="3">
+        <attribute name="Model" value="Model;uuid://DPtPwcNuxvLZukTy40YUJ54q" />
+        <attribute name="Material" value="Material;uuid://Bd5q4dxo3uJAxlnl3R-kaNqN;uuid://DpNqKSJ6Jz8v9WMhNEHZ8PfF;uuid://Bxv3kV08v4UFZlnhQjAgaZIa;uuid://D9cimYPS5Yq2LMOA5PPZmtrj;uuid://EwpTUQ3SnZQ85G2pMrTbxAD9;uuid://BJprYek1LBBTS3ktoS2pTvzM;uuid://HaQH8QW2uIbOkubVl_gdkkq2;uuid://C5oNOc4YcTdgSs-sWUKS790h" />
+        <attribute name="Cast Shadows" value="true" />
+    </component>
+</node>

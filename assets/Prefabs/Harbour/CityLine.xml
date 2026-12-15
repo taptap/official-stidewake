@@ -1,0 +1,119 @@
+<?xml version='1.0' encoding='utf-8'?>
+<node id="2">
+    <attribute name="Name" value="CityLine" />
+    <component type="StaticModel" id="3">
+        <attribute name="Model" value="Model;uuid://BN65ISU51fytIAuDHvVIUzKq" />
+        <attribute name="Material" value="Material;uuid://EwpTUQ3SnZQ85G2pMrTbxAD9;uuid://AGjCocqb-4t4ofyHGLpyzGMz;uuid://GJSWgejDcaIJehbUcbNlPqQQ;uuid://CiNiGeAsreQLX4VOKmqYtMSm;uuid://D9cimYPS5Yq2LMOA5PPZmtrj;uuid://Bxv3kV08v4UFZlnhQjAgaZIa;uuid://Cp6_Me5rdU7EnSGv06EBhSEN;uuid://BJprYek1LBBTS3ktoS2pTvzM;uuid://CT6NMaQEds_Afa24hzeb37Cy;uuid://DpNqKSJ6Jz8v9WMhNEHZ8PfF;uuid://C5oNOc4YcTdgSs-sWUKS790h;uuid://B94vOa_0eA88UhJXkR_va2iY;uuid://HaQH8QW2uIbOkubVl_gdkkq2;uuid://CTDzKcRG9gEKGhu3u-lIEiuK;uuid://EvmVwZH-v8JFHc0et8rlMnVX;uuid://CSEWaZ9NQO79BZi89ykhpji7;uuid://DXxCoSJbFQTAI5_konwaUJoF;uuid://CI_vSexcLecRy9bRyQBhs88J;uuid://EY-8yUgc465-j_t1KXuyAv55;uuid://HfP34TG5nSMq4UrAYsEZHG6b;uuid://GvfQaRrXDswYLNABAz9xWIOK;uuid://FrH-2YqOw48XSTEJZVLyjjKO" />
+        <attribute name="Cast Shadows" value="true" />
+    </component>
+    <node id="4">
+        <attribute name="Name" value="WorkLight" />
+        <attribute name="Position" value="-19.3600 30.2800 -6.9100" />
+        <component type="Light" id="5">
+            <attribute name="Color" value="1 0.466 0.194 1" />
+            <attribute name="Range" value="11" />
+            <attribute name="Brightness Multiplier" value="76" />
+            <attribute name="Specular Intensity" value="0.23" />
+            <attribute name="Volumetric Fog Intensity" value="0.38" />
+        </component>
+    </node>
+    <node id="6">
+        <attribute name="Name" value="WorkLight" />
+        <attribute name="Position" value="-4.8400 30.2800 -6.9100" />
+        <component type="Light" id="7">
+            <attribute name="Color" value="1 0.466 0.194 1" />
+            <attribute name="Range" value="11" />
+            <attribute name="Brightness Multiplier" value="76" />
+            <attribute name="Specular Intensity" value="0.23" />
+            <attribute name="Volumetric Fog Intensity" value="0.38" />
+        </component>
+    </node>
+    <node id="8">
+        <attribute name="Name" value="WorkLight" />
+        <attribute name="Position" value="14.5200 30.2800 -6.9100" />
+        <component type="Light" id="9">
+            <attribute name="Color" value="1 0.466 0.194 1" />
+            <attribute name="Range" value="11" />
+            <attribute name="Brightness Multiplier" value="76" />
+            <attribute name="Specular Intensity" value="0.23" />
+            <attribute name="Volumetric Fog Intensity" value="0.38" />
+        </component>
+    </node>
+    <node id="10">
+        <attribute name="Name" value="WorkLight" />
+        <attribute name="Position" value="-19.3600 30.2800 6.9100" />
+        <component type="Light" id="11">
+            <attribute name="Color" value="1 0.466 0.194 1" />
+            <attribute name="Range" value="11" />
+            <attribute name="Brightness Multiplier" value="76" />
+            <attribute name="Specular Intensity" value="0.23" />
+            <attribute name="Volumetric Fog Intensity" value="0.38" />
+        </component>
+    </node>
+    <node id="12">
+        <attribute name="Name" value="WorkLight" />
+        <attribute name="Position" value="-4.8400 30.2800 6.9100" />
+        <component type="Light" id="13">
+            <attribute name="Color" value="1 0.466 0.194 1" />
+            <attribute name="Range" value="11" />
+            <attribute name="Brightness Multiplier" value="76" />
+            <attribute name="Specular Intensity" value="0.23" />
+            <attribute name="Volumetric Fog Intensity" value="0.38" />
+        </component>
+    </node>
+    <node id="14">
+        <attribute name="Name" value="WorkLight" />
+        <attribute name="Position" value="14.5200 30.2800 6.9100" />
+        <component type="Light" id="15">
+            <attribute name="Color" value="1 0.466 0.194 1" />
+            <attribute name="Range" value="11" />
+            <attribute name="Brightness Multiplier" value="76" />
+            <attribute name="Specular Intensity" value="0.23" />
+            <attribute name="Volumetric Fog Intensity" value="0.38" />
+        </component>
+    </node>
+    <node id="16">
+        <attribute name="Name" value="WorkLight" />
+        <attribute name="Position" value="6.2000 36.8500 -11.5200" />
+        <component type="Light" id="17">
+            <attribute name="Color" value="1 0.466 0.194 1" />
+            <attribute name="Range" value="9" />
+            <attribute name="Brightness Multiplier" value="39" />
+            <attribute name="Specular Intensity" value="0.23" />
+            <attribute name="Volumetric Fog Intensity" value="0.38" />
+        </component>
+    </node>
+    <node id="18">
+        <attribute name="Name" value="WorkLight" />
+        <attribute name="Position" value="6.2000 26.7300 -10.4100" />
+        <component type="Light" id="19">
+            <attribute name="Color" value="1 0.466 0.194 1" />
+            <attribute name="Range" value="6" />
+            <attribute name="Brightness Multiplier" value="13" />
+            <attribute name="Specular Intensity" value="0.23" />
+            <attribute name="Volumetric Fog Intensity" value="0.38" />
+        </component>
+    </node>
+    <node id="20">
+        <attribute name="Name" value="SaltAir" />
+        <attribute name="Position" value="-4.0000 28.0000 0.0000" />
+        <attribute name="Scale" value="35 12 16" />
+        <component type="LocalFogVolume" id="21">
+            <attribute name="Albedo" value="0.74 0.87 1 1" />
+            <attribute name="Radial Extinction" value="0.013" />
+            <attribute name="Radial Falloff" value="1.38" />
+            <attribute name="Phase G" value="0.52" />
+        </component>
+    </node>
+    <node id="22">
+        <attribute name="Name" value="SaltAir" />
+        <attribute name="Position" value="49.0000 2.0000 0.0000" />
+        <attribute name="Scale" value="53 11 27" />
+        <component type="LocalFogVolume" id="23">
+            <attribute name="Albedo" value="0.74 0.87 1 1" />
+            <attribute name="Radial Extinction" value="0.009" />
+            <attribute name="Radial Falloff" value="1.38" />
+            <attribute name="Phase G" value="0.52" />
+        </component>
+    </node>
+</node>

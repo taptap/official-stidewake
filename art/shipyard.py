@@ -2,6 +2,7 @@
 from mesh import *
 from math import sin,cos,pi,tau
 import random
+import erosion
 R=random.Random(771)
 rand=R.uniform
 pick=R.choice
@@ -35,6 +36,20 @@ def deck(x,levels,mat):
     m.ringwall(rings,mat)
 def fin(a,b,c,d,mat):
     m.face(a,b,c,d,mat);m.face(d,c,b,a,mat)
+def bay(x,y,z,w,h,d,mat):
+    # Offset each window's U range by an even integer. Leave 0..1 for plain
+    # glass and narrow running lights, which share these materials.
+    first=len(m.vertices)
+    B(x,y,z,w,h,d,'portlight' if mat=='warm' else mat)
+    if mat=='moss':return
+    room=round(3*x+5*z+7*y)%8
+    for i in range(first,len(m.vertices)):
+        *p,u,v=m.vertices[i]
+        m.vertices[i]=(*p,u+2*(1+room),v)
+def stencil(x,y,z,w,h,rect):
+    left,top,right,bottom=rect
+    m.polygon([(x-w/2,y,z),(x-w/2,y+h,z),(x+w/2,y+h,z),(x+w/2,y,z)],'transfers',
+              [(u/2048,v/1024) for u,v in ((left,bottom),(left,top),(right,top),(right,bottom))])
 def insignia(x,y,z,s,mat):
     for i in (-1,1):
         B(x,y-s*.1,z,s*.72,s*.2,.016,mat)
@@ -105,45 +120,186 @@ def vessel():
         T((i*.97,1.15,2.3),(i*.58,1.49,3.85),.037,'nickel')
         T((i*.58,1.49,3.85),(i*.58,.93,3.85),.032,'iron')
     save('Petrel')
+
+def overhang(p,width,drop,seed):
+    """Root mats caught on a ledge, trailing into the prevailing wind."""
+    rng=random.Random(seed)
+    for i in range(15):
+        x=(i/14-.5)*width
+        u=rng.uniform(.18,1)*(.35+.65*cos(2.7*x/width))
+        h=drop*u
+        r=width*rng.uniform(.044,.124)
+        a=add(p,(x,r*.44,rng.uniform(-.6,.6)))
+        if i%2==0:
+            S(a,(r*1.97,r*.92,r*1.31),'undergrowth',8,5)
+        b=a
+        for j in range(1,7):
+            t=j/6
+            c=add(a,(h*t*t*.093+r*.33*sin(9*t+i),-h*t,-r*sin(3*t)))
+            w=r*(1.21-t)
+            if i%3==0:T(b,c,r*.051,'tar',4,.018)
+            m.face(add(b,(-w,0,w*.41)),add(b,(w,0,-w*.41)),add(c,(w*.54,0,w*.25)),add(c,(-w*.47,0,0)),
+                   'undergrowth' if j<4 else 'needles')
+            b=c
+
+def bearing(side):
+    # The arch leans nine degrees. Its two concrete shoes, tide gauges and
+    # lamp rooms are level, centred on the existing navigation exclusions.
+    x=side*101
+    erosion.caisson(m,cham(x,-13,0,26,25,5),3.3,631+side)
+    slab(x,3.13,0,26.8,1.07,25.8,4.94,'iron',.097)
+    erosion.collar(m,cham(x,2.98,0,27,26,5),4.12,927+side)
+    slab(x+side*1.8,4.2,0,20,8.5,20,3,'breakstone',.72)
+    for f in (-1,1):
+        for i in range(-3,4):
+            X=x+2.53*i
+            drum(X,-2,12.48*f,.61,5.3,'tar',9)
+            drum(X,1.98,12.48*f,.63,.45,'ochre',9)
+        for i in (-1,1):
+            T((x+10*i,4,10*f),(x+7*i+3*side,17,6*f),1.13,'ash',8)
+    slab(x,6.7,-11.3,17.8,.68,5.6,1,'iron',.14)
+    slab(x,7.38,-11.26,13,3.3,4.5,.48,'ochre',.12)
+    slab(x,10.68,-11.32,14.6,.46,5.5,.6,'ash',.11)
+    for k in range(-4,5):
+        bay(x+1.36*k,8.44,-13.57,1.16,1.49,.21,'portlight' if k not in (-3,-2,3) else 'glass')
+        T((x+k*2,7.3,-14),(x+k*2,8.44,-14),.062,'nickel')
+    for y in (7.83,8.42):T((x-8,y,-14),(x+8,y,-14),.068,'nickel')
+    B(x,8.24,-13.71,12.9,.23,.32,'iron')
+    B(x,9.64,-13.7,12.6,.083,.11,'iron')
+    B(x,10.07,-13.79,12.7,.15,.53,'rust')
+    # Tide ladder from the bumpers to the signal deck, with a landing cage.
+    for i in (-1,1):
+        drum(x+side*7.59+i*.51,1.38,-14.16,.081,6.81,'ochre',7)
+        T((x+side*7.59+i*.51,3.3,-12.63),(x+side*7.59+i*.51,3.3,-14.2),.1,'iron')
+    for j in range(16):B(x+side*7.59,1.65+j*.345,-14.18,1.04,.087,.11,'nickel')
+    slab(x-side*8.1,4.17,-8.47,5,2.59,4.71,.41,'iron',.17)
+    for j in range(3):
+        B(x-side*8.26,4.59+j*.52,-10.83,3.71,.23,.43,'rust')
+        line((x-side*8.64,6.91,-12.2),(x-side*11.64,4.12,-5+j),.134,'tar',2,7)
+    B(x,5.09,-10.34,9.43,.32,.86,'tar')
+    stencil(x,6.79,-14.14,3.21,.51,(351,811,680,895))
+    for k in (-1,1):
+        T((x+7*k,4,-10),(x+7*k,6.9,-13.72),.33,'rust')
+        B(x+6*k,10.38,-13.93,1.24,.29,.32,'warm')
+    # Asymmetric service mast and stayed aerial on the windward corner.
+    u=x+4.81*side
+    drum(u,11.1,-12.1,.245,10.71,'iron',9,.097)
+    for i in (0,1,2):B(u,16.5+1.32*i,-12.1,3.71-.74*i,.16,.17,'bone')
+    drum(u,21.8,-12.1,.139,.49,'red',7)
+    line((u,20.17,-12.1),(u-10*side,11,-12.33),.049,'tar',.61)
+    overhang((x-4*side,11,-13.55),6.5,5.3,side+66)
+
 def wheel():
+    from occlusion import bake_structure
     begin()
     def pt(a,r,z):return (r*cos(a),r*sin(a),z)
     def arc(a,b,r,t,z,d,mat):
-        m.ringwall([[pt(q,k,f) for q,k in [(a,r),(b,r),(b,r+t),(a,r+t)]] for f in [z,z+d]],mat)
-    # Broken tidal harvester. Service decks, floating outer shoes, rims and cable shrouds
+        # These sectors lie in XY. Unlike a horizontal slab their caps face +/-Z.
+        near,far=[[pt(q,k,f) for q,k in ((a,r),(b,r),(b,r+t),(a,r+t))] for f in sorted((z,z+d))]
+        m.face(*near,mat);m.face(*reversed(far),mat)
+        for i in range(4):m.face(near[i-1],far[i-1],far[i],near[i],mat)
+    # Two concentric box chords. The tide ripped the skin off entire bays,
+    # exposing the zig-zag web and the insulated bus on the inside edge.
+    rng=random.Random(91)
     for j in range(-12,84):
-        if j in (12,13,14,15,16,17,18,19,20,21,22,23,24,25):continue
+        if 12<=j<26:continue
         a=j*tau/140;b=(j+1)*tau/140
-        arc(a,b,115,15,-6,12,'iron')
-        arc(a,b,111,3,-3,6,'nickel')
-        for f in [-1,1]:
-            arc(a+.001,b-.001,117,11,6*f,2*f,pick(['bone','ash','ash','iron']))
-            arc(a,b,115,1.1,8*f,1*f,'tar')
-            arc(a,b,114,.52,8.15*f,.4*f,'aqua')
-            arc(a+.002,b-.002,127,2.5,8*f,.7*f,'rust' if j%8<3 else 'bone')
-            T(pt(a,116,8*f),pt(b,127,8*f),.44,'iron')
-            T(pt(a,116,8*f),pt(a,128,8*f),.35,'nickel')
-            for k in range(3):
-                p=a+k*.013
-                arc(p,p+.009,119,1.6,8*f,1.2*f,'tar')
-        if j%5==0:
-            arc(a,b,109,25,-10,20,'iron')
-            arc(a+.004,b-.004,111,22,-11,22,'flare')
-            arc(a+.011,b-.011,113,16,-11.2,22.4,'ash')
-            for k in range(7): arc(a+.013,b-.013,114+k*2,.87,-11.4,22.8,'tar')
+        collar=j%6==1 and j>-10
+        bare=-3<=j<=0 or 7<=j<=30 or 40<=j<=44 or 53<=j<=64 or 73<=j<=75
+        arc(a,b,111,3.8,-6.6,13.2,'iron')
+        arc(a,b,129,3.4,-5.3,10.6,'breakstone')
+        if not bare:arc(a,b,114.7,14.5,-5,10,'tar')
+        if bare and j%3==0:
+            T(pt(a,115,-7),pt(a,129,7),.56,'ash')
+            T(pt(a,115,7),pt(a,129,-7),.56,'iron')
+        if collar and not bare:arc(a-.004,b+.004,107,29,-10.4,20.8,'iron')
+        for f in (-1,1):
+            plate=pick(['bone','breakstone','ash','iron'])
+            # Narrow running pipes trace the inside face of the main chord.
+            if j not in (11,26,27,46,47,68,69,70):
+                for z,r in ((3.14,.54),(4.49,.39)):
+                    T(pt(a,110.38,f*z),pt(b,110.38,f*z),r,'iron' if z>4 else 'rust',7)
+                if j%2==0:T(pt(a,110.31,f*2.41),pt(a,110.31,f*5.28),.77,'ash')
+            arc(a,b,113.1,2.1,6.5*f,2.4*f,'ash')
+            arc(a,b,128,1.7,5.2*f,2.8*f,'rust')
+            T(pt(a,114,7.1*f),pt(b,128,7.1*f),.7,'iron' if j%3 else 'rust',5)
+            if not bare:
+                arc(a+.001,b-.001,116,11.25,6.4*f,1.62*f,plate)
+                arc(a+.002,b-.002,119,5,8*f,.42*f,'tar')
+                for k in range(4):arc(a+.004,b-.004,119.6+k*1.21,.45,8.34*f,.44*f,'nickel')
+            if j%3==0:
+                T(pt(a,114,7.7*f),pt(a,130,7.7*f),.63,'bone',5)
+            if j<6 or 30<=j<53 or j>64:
+                arc(a+.001,b-.001,113.58,.61,8.82*f,.29*f,'aqua' if j%12 not in (2,3,8) else 'tar')
+            if collar and not bare:
+                arc(a,b,110,24,10.32*f,1.15*f,'flare')
+                arc(a+.007,b-.007,111,18,11.43*f,.65*f,'bone')
+                hub=pt((a+b)/2,124,12*f)
+                T(hub,add(hub,(0,0,f*1.2)),2.91,'iron',16)
+                T(add(hub,(0,0,f*1.2)),add(hub,(0,0,f*1.6)),2.14,'rust',16)
+                T(add(hub,(0,0,f*1.6)),add(hub,(0,0,f*2)),1.63,'tar',16)
+                for n in range(8):
+                    bolt=add(hub,(2.48*cos(n*pi/4),2.48*sin(n*pi/4),f*1.13))
+                    T(bolt,add(bolt,(0,0,f*.4)),.236,'nickel',6)
+                for k in range(3):arc(a+.008,b-.008,112+k*1.76,.79,12*f,.37*f,'tar')
         if j%7!=2:
-            arc(a+.003,b-.002,131,rand(1,5),-5,8,'ash')
+            height=rand(1,5)
+            if not bare:arc(a+.003,b-.002,132,height,-5,8,'ash')
             for k in range(3):
                 p=a+k*.014
-                T(pt(p,130,1),pt(p,rand(135,142),1),.19,'tar')
-        if j%7==0:
-            T(pt(a,129,-1),pt(a,151,-1),.38,'iron')
+                spike=rand(135,142)
+                if (bare or j%4==1) and rng.random()<.59:
+                    z=rng.uniform(-4,4)
+                    T(pt(p,131,z),pt(p+rng.uniform(-.032,.032),spike,z+rng.uniform(-2,2)),rng.uniform(.12,.37),'tar',5,.13)
+        if j in (2,3,4,31,32,33,34,43,44,45,52,53,65,66,67,68,69,77):
+            T(pt(a,132,-4),pt(a,139,-4),.31,'rust')
+            T(pt(a,139,-4),pt(b,132,-4),.22,'iron')
+            for z in (-5,-3):T(pt(a,138.7,z),pt(b,138.7,z),.35,'ash')
+            T(pt(a,138.7,-5.4),pt(a,138.7,-2.66),.43,'iron')
+        if j in (-2,6,31,39,51,67,74):
+            T(pt(a,129,-1),pt(a,151,-1),.61,'iron',7,.26)
             T(pt(a,151,-1),pt(a,152,-1),.49,'red')
-            line(pt(a,151,-1),pt(b+.06,132,0),.095,'iron',1)
+            for f in (-1,1):line(pt(a,150,-1),pt(a+f*.105,132,0),.14,'iron',1)
         if j in [11,26,27,31,46,48,54]:
             for k in range(9):
-                p=pt(a,rand(113,131),rand(-6,6))
-                line(p,add(p,(rand(-6,6),-rand(8,54),rand(-6,6))),rand(.09,.29),'tar',rand(0,4))
+                p=pt(a,rand(111,114),rand(-6,6))
+                h=rand(-6,6);drop=rand(8,54)
+                line(p,add(p,(h+.158*drop,-drop,rand(-6,6))),rand(.09,.26),'tar',rand(0,4))
     for i in range(9):
-        line(pt(.529,rand(115,132),rand(-7,7)),pt(1.17,rand(115,132),rand(-7,7)),.15,'iron',rand(18,40))
+        r=111 if i%3 else 129
+        line(pt(.529,rand(r,r+3),rand(-5,5)),pt(1.17,rand(r,r+3),rand(-5,5)),.2,'iron',rand(18,40))
+    # Torn chord ends and cables lean out past the last intact cross-brace.
+    for a,sign in ((12*tau/140,1),(26*tau/140,-1)):
+        for i in range(34):
+            r=rng.choice((113,130))+rng.uniform(-1.7,1.7)
+            z=rng.uniform(-5,5);length=rng.uniform(.014,.17)*sign
+            T(pt(a,r,z),pt(a+length,r+rng.uniform(-5,4),z+rng.uniform(-3,3)),rng.uniform(.22,.87),'rust' if i%4 else 'ash',5,.13)
+    for j in range(84,87):
+        a=j*tau/140;b=(j+1)*tau/140
+        arc(a,b,111,21,-7,14,'breakstone')
+        for f in (-1,1):arc(a,b,114,3,6.9*f,2*f,'iron')
+    # Old inspection platforms cling to the inner lip; free air between decks.
+    for j in (-7,-6,-5,1,2,3,32,33,34,35,48,49,50,67,68,69,70,71,76,77,78):
+        a=j*tau/140;b=(j+1)*tau/140
+        arc(a,b,104.6,6.8,-6.7,13.4,'iron')
+        arc(a,b,104.1,1,-8,16,'rust')
+        for f in (-1,1):
+            arc(a+.002,b-.002,106,3.4,6.5*f,.63*f,'bone')
+            for k in range(3):
+                u=a+.005+k*.012
+                arc(u,u+.009,107,1.43,7*f,.41*f,'portlight' if (j+k)%5 in (0,1) else 'glass')
+            T(pt(a,104,7.4*f),pt(a,114,9*f),.28,'ash')
+    first=len(m.vertices)
+    for side in (-1,1):bearing(side)
+    for j in (-7,1,3,34,35,48,68,69,76):
+        a=(j+.5)*tau/140-pi/20
+        x,y=106*cos(a),68+106*sin(a)
+        slab(x,y-.36,-7.24,8.4,.51,3.14,.52,'rust')
+        for k in (-1,1):T((x+k*3,y,-8.42),(x+4*cos(a),y-2.65,-4),.19,'iron')
+        overhang((x,y,-8.66),7.55,10+j%4*3,j+10)
+    c,s=cos(pi/20),sin(pi/20)
+    for i in range(first,len(m.vertices)):
+        x,y,z,u,v,w,a,b=m.vertices[i]
+        m.vertices[i]=(c*x-s*(y-68),s*x+c*(y-68),z,c*u-s*v,s*u+c*v,w,a,b)
+    bake_structure(m)
     save('Halo')

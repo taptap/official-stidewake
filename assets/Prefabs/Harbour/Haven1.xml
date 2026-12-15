@@ -3,7 +3,7 @@
     <attribute name="Name" value="Haven1" />
     <component type="StaticModel" id="3">
         <attribute name="Model" value="Model;uuid://EcEeyY1rPHYOtViPwBzvPxOK" />
-        <attribute name="Material" value="Material;uuid://Bxv3kV08v4UFZlnhQjAgaZIa;uuid://BJprYek1LBBTS3ktoS2pTvzM;uuid://EwpTUQ3SnZQ85G2pMrTbxAD9;uuid://D9cimYPS5Yq2LMOA5PPZmtrj;uuid://CTDzKcRG9gEKGhu3u-lIEiuK;uuid://CiNiGeAsreQLX4VOKmqYtMSm;uuid://Cp6_Me5rdU7EnSGv06EBhSEN;uuid://B94vOa_0eA88UhJXkR_va2iY;uuid://AGjCocqb-4t4ofyHGLpyzGMz;uuid://GJSWgejDcaIJehbUcbNlPqQQ;uuid://C5oNOc4YcTdgSs-sWUKS790h;uuid://CT6NMaQEds_Afa24hzeb37Cy;uuid://BTcjSaKhe6fpuW9B2WY5WDGY;uuid://HaQH8QW2uIbOkubVl_gdkkq2;uuid://EvmVwZH-v8JFHc0et8rlMnVX;uuid://HfP34TG5nSMq4UrAYsEZHG6b;uuid://CSEWaZ9NQO79BZi89ykhpji7;uuid://GvfQaRrXDswYLNABAz9xWIOK" />
+        <attribute name="Material" value="Material;uuid://Bxv3kV08v4UFZlnhQjAgaZIa;uuid://BJprYek1LBBTS3ktoS2pTvzM;uuid://EwpTUQ3SnZQ85G2pMrTbxAD9;uuid://D9cimYPS5Yq2LMOA5PPZmtrj;uuid://CTDzKcRG9gEKGhu3u-lIEiuK;uuid://CiNiGeAsreQLX4VOKmqYtMSm;uuid://Cp6_Me5rdU7EnSGv06EBhSEN;uuid://B94vOa_0eA88UhJXkR_va2iY;uuid://AGjCocqb-4t4ofyHGLpyzGMz;uuid://HaQH8QW2uIbOkubVl_gdkkq2;uuid://GJSWgejDcaIJehbUcbNlPqQQ;uuid://C5oNOc4YcTdgSs-sWUKS790h;uuid://CT6NMaQEds_Afa24hzeb37Cy;uuid://BTcjSaKhe6fpuW9B2WY5WDGY;uuid://Bd5q4dxo3uJAxlnl3R-kaNqN;uuid://EvmVwZH-v8JFHc0et8rlMnVX;uuid://HfP34TG5nSMq4UrAYsEZHG6b;uuid://CSEWaZ9NQO79BZi89ykhpji7;uuid://GvfQaRrXDswYLNABAz9xWIOK" />
         <attribute name="Cast Shadows" value="true" />
     </component>
 </node>

@@ -141,24 +141,53 @@ def quarters():
     atlas.save(out/'Quarters.png')
 
 
+def sprig():
+    # Overlapping salt willow sprays. R holds coverage, G the slope of each
+    # folded leaf and B the age of the shoot. Supersample the fine branch tips.
+    rng=np.random.default_rng(391)
+    img=Image.new('RGB',(1536,1536),(0,123,96))
+    d=ImageDraw.Draw(img)
+    for row in range(3):
+        for i in range(7):
+            x=768+(i-3)*175+rng.uniform(-90,90)
+            y=1590-row*412+rng.uniform(-80,65)
+            angle=(i-3)*.16+rng.uniform(-.37,.36)
+            length=rng.uniform(451,705)
+            age=rng.uniform(.19,.63)
+            def stem(t):
+                return x+length*t*sin(angle+.28*t),y-length*t*cos(angle)
+            for j in range(13):
+                t=j/13
+                a,b=stem(t)
+                d.line([(a,b),stem(t+1/13)],(255,64,43),int(14-10*t))
+                s=1 if j%2 else -1
+                theta=angle+s*rng.uniform(.69,1.68)*(1-.45*t)
+                r=rng.uniform(123,249)*(1-.47*t*t)
+                w=r*rng.uniform(.143,.278)
+                u,v=sin(theta),-cos(theta)
+                rib=[(a,b),(a+r*u*.44,b+r*v*.44+12),(a+r*u,b+r*v)]
+                green=int(255*(age+.33*t))
+                fold=rng.uniform(-54,54)
+                for side in (-1,1):
+                    edge=[(a+r*u*p-side*v*w*q,b+r*v*p+side*u*w*q+13)
+                          for p,q in ((.71,.66),(.43,1.),(.19,.61))]
+                    d.polygon(rib+edge,(255,int(128+side*fold),green))
+                d.line(rib,(255,171,green),3)
+    img.resize((512,512),Image.Resampling.LANCZOS).convert('RGBA').save(out/'Sprig.png')
+
+
 def station():
-    # The raised rescue cross sits inside the dial. Paint, phosphor and
-    # salt-burned lacquer need independent responses to the harbour lights.
-    mask=Image.new('L',(512,1024))
+    # Dial behind the hands of the reclaimed railway clock.
+    mask=Image.new('L',(1024,1024))
     d=ImageDraw.Draw(mask)
-    d.rounded_rectangle((16,13,495,1010),31,outline=144,width=7)
-    wheel(d,256,259,198,190,9)
-    for i in range(36):
-        a=i*tau/36
-        d.line([(256+r*cos(a),259+r*sin(a)) for r in (167 if i%3==0 else 179,189)],149,6)
-    font=ImageFont.truetype('msyhbd.ttc',196)
-    for j,title in enumerate(('橙帆','浮港')):
-        d.text((256,579+j*215),title,font=font,anchor='mm',fill=255,stroke_width=2,stroke_fill=255)
-    for x,w in [(65,66),(157,66),(249,197)]:
-        d.rectangle((x,950,x+w,967),197)
+    d.ellipse((20,20,1004,1004),225)
+    for i in range(60):
+        a=i*tau/60
+        d.line([(512+r*cos(a),512+r*sin(a)) for r in (325 if i%5==0 else 410,455)],5,38 if i%5==0 else 12)
+    for r in (306,466):wheel(d,512,512,r,58,6)
     paint=np.asarray(mask,dtype='f')/255.
-    grain=noise(7,91)[:,:512]*.11+noise(189)[:,:512]*.19
-    save('Station',paint,nd.gaussian_filter(paint,13),.57+grain)
+    grain=noise(7,91)*.097+noise(189)*.14+noise(23)*.11
+    save('Station',paint,nd.gaussian_filter(paint,18),.57+grain,np.ones_like(paint))
 
 
 def condensate():
@@ -228,6 +257,36 @@ def transfers():
     Image.fromarray(rgba).save(out/'Transfers.png')
 
 
+def platework():
+    # 3 x 2 m repeat. Build the joints and zinc fasteners first; oxide runs
+    # originate there and below paint blisters, never in the middle of thin air.
+    w,h=1536,1024
+    rng=np.random.default_rng(813)
+    def field(a,b):
+        v=rng.standard_normal((a,b)).astype('f')
+        return nd.zoom(v,(h/a,w/b),order=3,mode='grid-wrap',grid_mode=True)
+    y,x=np.indices((h,w),dtype='f')
+    y=(y+131)%512
+    x=(x+89+256*((np.arange(h)[:,None]+131)//512))%512
+    seam=np.minimum(256-abs(y-256),256-abs(x-256))
+    radius=np.hypot((x+64)%128-64,abs(y-256)-236)
+    fastener=limit(6.5-radius)
+    pattern=field(10,13)+.52*field(29,43)+.36*field(92,138)+.29*field(337,521)
+    salt=field(31,401)*.57+field(67,232)*.41+field(h,w)*.34
+    joints=np.exp(-seam*.082)+np.exp(-radius*.081)
+    flake=limit((pattern+.61*salt+joints*1.36-2.02)*2.3)
+    sources=flake*(.33+.67*joints)+fastener*limit(field(6,11)+.23)
+    # Gravity points toward smaller local Y (image row). Blur progressively downstream.
+    runoff=np.zeros((h,w),'f')
+    for span in (12,36,104,231):
+        runoff+=nd.uniform_filter(sources,(span,2+span//42),origin=(-span//2+1,0),mode='wrap')
+    oxide=limit(.43*runoff+.18*joints+.084*pattern+.074*salt+.34*flake)
+    ridge=np.exp(-seam*seam*.37)
+    height=-.29*ridge+.19*fastener-.091*flake+.017*salt+.033*pattern
+    save('Platework',.5+grad(height,1),.5+grad(height,0),oxide,
+         .56-.45*ridge+.39*fastener+.091*pattern+.046*salt-.16*runoff)
+
+
 def envelope():
     # Unroll from the crown down to the keel and back up the opposite side.
     # The serial reads left to right on both flanks; the bird always flies forward.
@@ -290,7 +349,9 @@ if __name__=='__main__':
     sail(True)
     sail(False)
     quarters()
+    sprig()
     condensate()
     transfers()
+    platework()
     station()
     envelope()

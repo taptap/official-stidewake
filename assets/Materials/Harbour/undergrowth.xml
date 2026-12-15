@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<material>
+    <surfaceshader name="Shaders/BLGL/Canopy.shader" />
+    <surfacetexture name="sprig" texture="Surface/Sprig.png" type="Texture2D" />
+    <parameter name="leaf" value="0.057 0.118 0.062" />
+</material>

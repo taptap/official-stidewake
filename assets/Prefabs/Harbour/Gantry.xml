@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='utf-8'?>
+<node id="2">
+    <attribute name="Name" value="Gantry" />
+    <component type="StaticModel" id="3">
+        <attribute name="Model" value="Model;uuid://BfaqUYkc35jQUFMvELMB-BCT" />
+        <attribute name="Material" value="Material;uuid://BJprYek1LBBTS3ktoS2pTvzM;uuid://D9cimYPS5Yq2LMOA5PPZmtrj;uuid://Bxv3kV08v4UFZlnhQjAgaZIa;uuid://CTDzKcRG9gEKGhu3u-lIEiuK;uuid://C5oNOc4YcTdgSs-sWUKS790h;uuid://EwpTUQ3SnZQ85G2pMrTbxAD9;uuid://Bd5q4dxo3uJAxlnl3R-kaNqN" />
+        <attribute name="Cast Shadows" value="true" />
+    </component>
+    <node id="4">
+        <attribute name="Name" value="WorkLight" />
+        <attribute name="Position" value="-2.3100 13.5400 -4.6100" />
+        <component type="Light" id="5">
+            <attribute name="Color" value="1 0.466 0.194 1" />
+            <attribute name="Range" value="8" />
+            <attribute name="Brightness Multiplier" value="26" />
+            <attribute name="Specular Intensity" value="0.23" />
+            <attribute name="Volumetric Fog Intensity" value="0.38" />
+        </component>
+    </node>
+    <node id="6">
+        <attribute name="Name" value="WorkLight" />
+        <attribute name="Position" value="2.3100 13.5400 4.6100" />
+        <component type="Light" id="7">
+            <attribute name="Color" value="1 0.466 0.194 1" />
+            <attribute name="Range" value="8" />
+            <attribute name="Brightness Multiplier" value="26" />
+            <attribute name="Specular Intensity" value="0.23" />
+            <attribute name="Volumetric Fog Intensity" value="0.38" />
+        </component>
+    </node>
+</node>

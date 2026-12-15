@@ -3,24 +3,31 @@ shader_type spatial;
 render_mode shading_model_pbr, cull_disabled;
 uniform vec3 season = vec3(0.,1.,0.);
 uniform vec3 leaf = vec3(.09,.179,.045);
+uniform sampler2D sprig : filter_linear_mipmap, repeat_enable;
 varying vec3 rest;
 void vertex(){
     rest=VERTEX;
     float t=season.x;
     float wind=sin(t*1.31+VERTEX.x*.23+VERTEX.z*.113)+sin(t*2.78+.906*VERTEX.y)*.294;
-    VERTEX.x+=wind*(.067+season.z*.154);
-    VERTEX.z+=.061*sin(t+VERTEX.y*1.104);
+    VERTEX.x+=wind*(.053+season.z*.171);
+    VERTEX.z+=.044*sin(t+VERTEX.y*1.104);
 }
 void fragment(){
-    vec3 q=rest;
-    float k=dot(sin(q*vec3(5.,6.,8.)),cos(q.zxy*vec3(6.,8.,11.)));
-    float light=clamp(.44+.21*k+.22*sin(q.x*2.31+q.y*1.57)+NORMAL.y*.26,0.,1.);
-    vec3 tint=mix(vec3(.008,.037,.032),leaf,light);
-    NORMAL=normalize(NORMAL+vec3(.113*k,.772,.039));
+    vec3 shoot=texture(sprig,UV).rgb;
+    // A distant sprig averages to 56% coverage in the last mip. Let fine
+    // trailing leaves thin out before they become opaque triangles over a lit pane.
+    float fine=smoothstep(.18,.76,length(fwidth(UV)));
+    ALPHA=shoot.r;
+    ALPHA_SCISSOR_THRESHOLD=.47+.21*fine;
+    float fold=(shoot.g-.5)*(1.-fine);
+    float mottling=dot(sin(rest*vec3(3.4,5.7,4.2)),cos(rest.zxy*vec3(4.6,6.,7.1)));
+    float light=clamp(.07+.68*shoot.b+.14*mottling+.23*NORMAL.y+fold,0.,1.);
+    vec3 tint=mix(vec3(.006,.028,.021),leaf,light);
+    tint*=mix(vec3(.68,.84,.93),vec3(1.26,1.,.76),shoot.b);
+    NORMAL=normalize(NORMAL*.54+vec3(fold,.74,.17*mottling));
     ALBEDO=tint;
-    float sun=season.y;
-    EMISSION=tint*(.059+sun*(.244+light*.442))*(1.-season.z*.71);
-    ROUGHNESS=.756-.276*season.z;
+    EMISSION=tint*(.033+season.y*(.16+light*.45))*(1.-season.z*.73);
+    ROUGHNESS=.71-.25*season.z-.32*fold+.12*fine;
     METALLIC=.0;
-    AO=.571+.411*light;
+    AO=.38+.59*light;
 }
