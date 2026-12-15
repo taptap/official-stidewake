@@ -225,6 +225,10 @@ def transfers():
     rng=np.random.default_rng(901)
     cut=nd.zoom(rng.standard_normal((128,256)),8,order=1)+rng.normal(0,.47,rgba.shape[:2])
     rgba[:,:,3]=rgba[:,:,3]*limit(3.21-cut*1.36)
+    # Extend ink beneath transparent texels so the smaller mips don't grow black rims.
+    distance,(y,x)=nd.distance_transform_edt(rgba[:,:,3]==0,return_indices=True)
+    edge=(distance>0)&(distance<=12)
+    rgba[edge,:3]=rgba[y[edge],x[edge],:3]
     Image.fromarray(rgba).save(out/'Transfers.png')
 
 

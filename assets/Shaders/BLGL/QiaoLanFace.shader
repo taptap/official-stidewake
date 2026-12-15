@@ -1,12 +1,12 @@
 shader_type spatial;
 render_mode shading_model_pbr, cull_disabled;
-uniform sampler2D base_map : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D orm_map : filter_linear_mipmap, repeat_enable;
-uniform sampler2D normal_map : filter_linear_mipmap, repeat_enable;
+uniform sampler2D base_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D orm_map : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_map : filter_linear_mipmap_anisotropic, repeat_enable;
 #include "LinCheSkin.shaderinc"
 
 void fragment() {
-    vec3 base = texture(base_map, UV).rgb;
+    vec3 base = textureGrad(base_map, UV, dFdx(UV)*0.65, dFdy(UV)*0.65).rgb;
     // Blue vertex dye modulates the ponytail; warm vertex pigment replaces the baked eye.
     vec3 dye = mix(vec3(1.0), COLOR.rgb, step(COLOR.r, COLOR.b));
     vec3 pigment = mix(COLOR.rgb, base * dye, COLOR.a);

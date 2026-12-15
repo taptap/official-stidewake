@@ -1,9 +1,9 @@
 <?xml version="1.0"?>
 <material>
     <surfaceshader name="Shaders/BLGL/LinChe.shader" />
-    <surfacetexture name="base_map" texture="Surface/QiaoLanDeck.jpg" type="Texture2D" />
-    <surfacetexture name="orm_map" texture="Surface/QiaoLanDeckORM.jpg" type="Texture2D" />
-    <surfacetexture name="normal_map" texture="Surface/QiaoLanDeckNormal.jpg" type="Texture2D" />
+    <surfacetexture name="base_map" texture="Surface/QiaoLanDeck.png" type="Texture2D" />
+    <surfacetexture name="orm_map" texture="Surface/QiaoLanDeckORM.png" type="Texture2D" />
+    <surfacetexture name="normal_map" texture="Surface/QiaoLanDeckNormal.png" type="Texture2D" />
     <surfacetexture name="diffusion_lut" texture="Surface/LinCheDiffusion.png" type="Texture2D" />
     <surfacetexture name="pore_map" texture="Surface/LinChePores.png" type="Texture2D" />
     <parameter name="normal_depth" value="0.68" />

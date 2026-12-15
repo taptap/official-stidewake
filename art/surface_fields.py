@@ -81,7 +81,7 @@ def skin():
     grain = random.standard_normal(relief.shape).astype('f')
     relief += .014*nd.gaussian_filter(grain, 1.15, mode='wrap')
     rough = .5 + 1.15*nd.gaussian_filter(grain, 4.5, mode='wrap') - 3*relief
-    save('LinChePores', .5+5*grad(relief, 1), .5-5*grad(relief, 0), rough)
+    save('LinChePores', .5+5*grad(relief, 1), .5-5*grad(relief, 0), rough, np.ones_like(rough))
 
 if __name__=='__main__':
     patina();swell();skin()

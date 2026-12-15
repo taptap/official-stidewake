@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode shading_model_pbr, cull_disabled;
-uniform sampler2D base_map : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D orm_map : filter_linear_mipmap, repeat_enable;
-uniform sampler2D normal_map : filter_linear_mipmap, repeat_enable;
+uniform sampler2D base_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D orm_map : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float normal_depth = 0.48;
 uniform float skin_fill = 0.15;
 uniform float cloth_fill = 0.12;

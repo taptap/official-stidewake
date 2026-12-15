@@ -1,13 +1,13 @@
 shader_type spatial;
 render_mode shading_model_pbr, cull_disabled;
-uniform sampler2D base_map : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D orm_map : filter_linear_mipmap, repeat_enable;
-uniform sampler2D normal_map : filter_linear_mipmap, repeat_enable;
+uniform sampler2D base_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D orm_map : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_map : filter_linear_mipmap_anisotropic, repeat_enable;
 #include "LinCheSkin.shaderinc"
 
 void fragment() {
     // The moving lids have vertex pigment, but share the skin BRDF at the socket.
-    vec3 base = mix(COLOR.rgb, texture(base_map, UV).rgb, COLOR.a);
+    vec3 base = mix(COLOR.rgb, textureGrad(base_map, UV, dFdx(UV)*0.65, dFdy(UV)*0.65).rgb, COLOR.a);
     vec3 orm = mix(vec3(1.0, 0.58, 0.0), texture(orm_map, UV).rgb, COLOR.a);
     float skin = smoothstep(0.015, 0.10, base.g) * smoothstep(0.09, 0.35, base.r);
     float hair = smoothstep(0.62, 0.72, orm.g) * (1.0 - skin);

@@ -1,7 +1,7 @@
 // Weathered silk. Soft transmission from the gondola lamps under the envelope.
 shader_type spatial;
 render_mode shading_model_pbr;
-uniform sampler2D silk : filter_linear_mipmap, repeat_disable;
+uniform sampler2D silk : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 season=vec3(0.,1.,0.);
 varying vec3 along;
 void vertex(){
@@ -9,7 +9,7 @@ void vertex(){
 }
 void fragment(){
     vec4 cloth=texture(silk,UV);
-    vec3 printColor=cloth.rgb*cloth.rgb;
+    vec3 printColor=cloth.rgb;
     vec2 roll=UV*vec2(16.,32.)*6.283185;
     float seam=cloth.a-.62;
     vec3 across=cross(along,NORMAL);

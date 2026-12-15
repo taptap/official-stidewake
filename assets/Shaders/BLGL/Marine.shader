@@ -4,7 +4,7 @@ shader_type spatial;
 render_mode shading_model_pbr;
 uniform vec3 sun_vec=vec3(.3,.2,.9);
 uniform vec3 zenith=vec3(.27,.48,.56);
-uniform sampler2D alloy_map : filter_linear_mipmap, repeat_enable;
+uniform sampler2D alloy_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D beads : filter_linear_mipmap, repeat_enable;
 uniform float rain=0.;
 uniform float detail_amount=1.0;

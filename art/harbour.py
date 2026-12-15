@@ -101,8 +101,11 @@ if __name__ == '__main__':
     for image in ('Petrel','Daybreak','Condensate','Transfers','Quarters','Station','AirPost'):
         base=ASSETS/f'Surface/{image}'
         settings=ET.parse(ASSETS/'Surface/Alloy.xml').getroot()
-        ET.SubElement(settings,'srgb',enable='false')
+        colour=image in ('Transfers','AirPost')
+        ET.SubElement(settings,'srgb',enable='true' if colour else 'false')
         ET.SubElement(settings,'mipmap',enable='true')
+        if colour:
+            ET.SubElement(settings,'filter',mode='anisotropic',anisotropy='8')
         save(settings,base.with_suffix('.xml'))
         for ext in ('.xml','.png'):
             if not base.with_suffix(ext+'.meta').exists():meta(base.with_suffix(ext))

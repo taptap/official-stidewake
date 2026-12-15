@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode shading_model_pbr, cull_disabled;
-uniform sampler2D paint : filter_linear_mipmap, repeat_disable;
+uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 season=vec3(.0,1.,.0);
 varying float billow;
 void vertex(){
@@ -12,7 +12,7 @@ void vertex(){
 }
 void fragment(){
     vec3 dye=texture(paint,UV).rgb;
-    ALBEDO=dye*dye*(.83+.18*billow);
+    ALBEDO=dye*(.83+.18*billow);
     EMISSION=ALBEDO*vec3(1.,.77,.48)*(.14+.36*season.y*(1.-season.z));
     ROUGHNESS=.76-.32*season.z;
     METALLIC=0.;
