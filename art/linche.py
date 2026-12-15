@@ -164,13 +164,13 @@ def bake():
     write_rig('LinChe', vb, ib, groups, morphs, bones, translations)
     textures = ['Iris', 'Deck', 'DeckORM', 'DeckNormal', 'Face', 'FaceORM', 'FaceNormal']
     for img, name in zip(doc['images'], textures, strict=True):
-        path = ASSETS/f'Surface/LinChe{name}.jpg'
         data = full.view(img['bufferView'])
-        if name == 'Iris':
-            Image.open(io.BytesIO(data)).save(path, quality=100, subsampling=0)
-        else:
-            assert img['mimeType'] == 'image/jpeg'
-            path.write_bytes(data)
+        save_map('LinChe'+name, Image.open(io.BytesIO(data)))
+
+
+def save_map(name, image):
+    # The desktop texture loader needs four channels and a sibling XML for mip generation.
+    image.convert('RGBA').save(ASSETS/f'Surface/{name}.png', compress_level=7)
 
 
 def write_rig(actor, vb, ib, groups, morphs, bones, translations=()):

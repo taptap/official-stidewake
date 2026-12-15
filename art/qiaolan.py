@@ -9,7 +9,7 @@ from scipy.interpolate import CubicSpline
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
-from linche import CastGLB, vertex, write_rig
+from linche import CastGLB, save_map, vertex, write_rig
 from mesh import ASSETS, ROOT
 
 
@@ -73,7 +73,7 @@ def sculpt(path, name, budget):
         im.thumbnail((size, size), Image.Resampling.LANCZOS)
         if not i and name == 'Face':
             im = complexion(im, v, tri.reshape(-1, 3))
-        im.save(ASSETS/f'Surface/QiaoLan{name}{suffix}.jpg', quality=95, subsampling=0)
+        save_map(f'QiaoLan{name}{suffix}', im)
         if not i:
             rgb = np.asarray(im)[tuple(np.clip(v['uv'][:, ::-1]*size, 0, size-1).astype(int).T)]
     return v, tri.reshape(-1, 3)[:, [0, 2, 1]], rgb.astype(float)
@@ -491,7 +491,7 @@ def eyes(actor, src):
             lid_margin(actor,side,blink,upper,opened,closed,curve[0])
             lashes(actor,side,blink,upper,opened,closed)
 
-    iris = np.asarray(Image.open(ASSETS/'Surface/LinCheIris.jpg'),float)
+    iris = np.asarray(Image.open(ASSETS/'Surface/LinCheIris.png').convert('RGB'),float)
     h,w = iris.shape[:2]
     yy,xx = np.ogrid[-.5:.5:h*1j,-.5:.5:w*1j]
     radius = np.hypot(xx,yy)
@@ -506,8 +506,7 @@ def eyes(actor, src):
     glint = (iris[:,:,2]>137)&(radius<.04)
     blue[glint] = np.maximum(iris[glint],[215,232,251])
     sclera = iris - smooth(.24,.104,radius)[:,:,None]*[6,7,7]
-    Image.fromarray(np.clip(blue*mask+sclera*(1-mask),0,255).astype('u1')).save(
-        ASSETS/'Surface/QiaoLanIris.jpg',quality=100,subsampling=0)
+    save_map('QiaoLanIris', Image.fromarray(np.clip(blue*mask+sclera*(1-mask),0,255).astype('u1')))
 
 
 def lip_seam(x):

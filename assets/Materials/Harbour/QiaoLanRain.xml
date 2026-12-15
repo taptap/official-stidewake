@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <material>
     <surfaceshader name="Shaders/BLGL/QiaoLanRain.shader" />
-    <surfacetexture name="base_map" texture="Surface/QiaoLanDeck.jpg" type="Texture2D" />
-    <surfacetexture name="normal_map" texture="Surface/QiaoLanDeckNormal.jpg" type="Texture2D" />
+    <surfacetexture name="base_map" texture="Surface/QiaoLanDeck.png" type="Texture2D" />
+    <surfacetexture name="normal_map" texture="Surface/QiaoLanDeckNormal.png" type="Texture2D" />
 </material>

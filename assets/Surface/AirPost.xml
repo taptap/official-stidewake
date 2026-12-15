@@ -12,6 +12,7 @@
     <platform name="web">
         <compress format="ASTC_6X6" />
     </platform>
-    <srgb enable="false" />
+    <srgb enable="true" />
     <mipmap enable="true" />
+    <filter mode="anisotropic" anisotropy="8" />
 </texture>

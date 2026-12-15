@@ -1,12 +1,17 @@
 // UV.x: finish + U/2 for glazing and paint. V otherwise holds baked accessibility or frond growth.
 shader_type spatial;
 render_mode shading_model_pbr,cull_disabled;
-uniform sampler2D alloy : filter_linear_mipmap, repeat_enable;
-uniform sampler2D scale_map : filter_linear_mipmap, repeat_enable;
-uniform sampler2D crust : filter_linear_mipmap, repeat_enable;
-uniform sampler2D rooms : filter_linear_mipmap, repeat_disable;
+uniform sampler2D alloy : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D scale_map : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D crust : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rooms : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec3 tide=vec3(0.,1.,1.);
 varying vec3 rest;
+// Use the unclamped pane gradients on both layers and keep the footprint inside its atlas cell.
+vec3 roomSample(vec2 cell,vec2 coord,vec2 dx,vec2 dy){
+    float inset=max(.008,max(length(dx),length(dy)));
+    return textureGrad(rooms,(cell+clamp(coord,inset,1.-inset))*.25,dx*.25,dy*.25).rgb;
+}
 void vertex(){
     rest=VERTEX;
     if(abs(UV.x-11.)<.1){
@@ -35,6 +40,8 @@ void fragment(){
     vec3 relief=weights.x*vec3(0.,a.rg-.5)+weights.y*vec3(b.r-.5,0.,b.g-.5)+weights.z*vec3(d.rg-.5,0.);
     float c=floor(UV.x+.05);
     vec2 uv=vec2((UV.x-c)*2.,UV.y);
+    vec2 dx=clamp(dFdx(uv)*.68,-.125,.125);
+    vec2 dy=clamp(dFdy(uv)*.68,-.125,.125);
     float ao=(c==11.||c>=20.)?1.:.32+.68*sqrt(clamp(UV.y,0.,1.));
     float up=smoothstep(.19,.97,n.y);
     float bed=1.-smoothstep(.16,3.23,rest.y-.64*oxide.b);
@@ -56,7 +63,7 @@ void fragment(){
         if(c==16.)col=mix(col,vec3(.54,.293,.074),step(.48,fract(rest.x*1.25-rest.y*.91+rest.z*.4)));
         if(c>=28.){
             vec2 cell=vec2(mod(c-28.,4.),2.+floor((c-28.)*.25));
-            float ink=texture(rooms,(cell+clamp(uv,.008,.992))*.25).r;
+            float ink=roomSample(cell,uv,dx,dy).r;
             vec3 enamel=vec3(.627,.563,.414);
             col=c==33.?mix(enamel,vec3(.37,.043,.016),ink):mix(vec3(.025,.039,.036),enamel,ink);
             rust*=c==32.?.29:.64;
@@ -83,14 +90,17 @@ void fragment(){
             vec2 delta=vec2(sign(rest.z)*v.x,v.y);
             vec2 farUV=clamp(.154+.692*uv+.26*delta,.01,.99);
             vec2 nearUV=clamp(.038+.924*uv+.055*delta,.01,.99);
-            vec2 light=texture(rooms,(cell+farUV)*.25).rg;
-            float mask=texture(rooms,(cell+nearUV)*.25).b;
+            vec2 light=roomSample(cell,farUV,dx,dy).rg;
+            float mask=roomSample(cell,nearUV,dx,dy).b;
             float power=slot<2.?1.:(slot==3.?.37:(slot==7.?.135:0.));
             vec2 inset=min(uv,1.-uv);
             float clear=smoothstep(.0,.14,min(inset.x,inset.y)+.081*(tex.a-.59));
-            vec2 pane=slot>4.?vec2(1.-uv.x,uv.y):uv;
-            float crack=texture(rooms,(vec2(2.+mod(slot,2.),3.)+.016+.968*pane)*.25).r;
-            if(slot!=2.&&slot!=4.&&slot!=5.&&slot!=7.)crack=0.;
+            float crack=0.;
+            if(slot==2.||slot==4.||slot==5.||slot==7.){
+                vec2 scale=vec2(slot>4.?-.968:.968,.968);
+                vec2 pane=.5+(uv-.5)*scale;
+                crack=roomSample(vec2(2.+mod(slot,2.),3.),pane,dx*scale,dy*scale).r;
+            }
             lamp=(vec3(4.29,1.17,.188)*light.r+vec3(8.14,3.21,.78)*light.g)*power;
             lamp+=vec3(.059,.164,.176)*light.r*tide.y;
             lamp*=clear*(1.-.98*mask)*(.49+.53*tex.a)*(1.-.71*fresnel);

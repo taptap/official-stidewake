@@ -185,7 +185,7 @@ def interiors():
         if column==3:
             for j in range(12):split((u,v),j*tau/12,rng.randrange(2,6),2)
         atlas.paste(Image.merge('RGB',(cracks,Image.new('L',cracks.size),Image.new('L',cracks.size))),(512*column,1536))
-    atlas.save(out/'Afterlight.png')
+    atlas.convert('RGBA').save(out/'Afterlight.png')
 
 
 if __name__=='__main__':

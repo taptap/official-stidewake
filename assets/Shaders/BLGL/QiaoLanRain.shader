@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode shading_model_pbr, blend_mix, cull_back, depth_draw_never;
-uniform sampler2D base_map : source_color, filter_linear_mipmap, repeat_enable;
-uniform sampler2D normal_map : filter_linear_mipmap, repeat_enable;
+uniform sampler2D base_map : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_map : filter_linear_mipmap_anisotropic, repeat_enable;
 
 void fragment() {
     vec3 base = texture(base_map, UV).rgb;
