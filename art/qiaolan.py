@@ -443,8 +443,12 @@ def eyes(actor, src):
             inner = [.41,.19,.15] if upper else [.49,.226,.198]
             tint = np.array([.65,.375,.307])*fade+np.array(inner)*(1-fade)
             if upper:
-                crease = np.exp(-((r-.344+.024*s)/.037)**2)*curve**.46
-                tint *= (1-.71*crease+.30*np.exp(-((r-.22)/.09)**2))[:,:,None]
+                offset = r-.344+.024*s
+                crease = np.exp(-(offset/.037)**2)*curve**.46
+                # Taper only the painted fold toward the nose, not the lid or its blink shape.
+                fold = smooth(-20,stations[0],edge_x)
+                shadow = np.exp(-((offset+.16*fold)/.037)**2)*curve**.46*(1-fold)
+                tint *= (1-.71*shadow+.30*np.exp(-((r-.22)/.09)**2))[:,:,None]
                 width = .031+.106*smooth(-.56,.80,s)
                 liner = (1-smooth(width-.037,width+.073,r))*smooth(-.99,-.65,s)*smooth(1,.92,s)
                 tint += (np.array([.054,.028,.026])-tint)*liner[:,:,None]
