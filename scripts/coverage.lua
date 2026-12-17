@@ -56,8 +56,8 @@ local function reel(r,g,i)
     if i>1932 then print("TIDE reel complete",i-1);engine:Exit();return end
     local t=1/24
     if i==1 then
-        -- Use the real new-game handoff without touching any save.
-        g.path=nil;g.movie=40;g:step(t,{})
+        -- The archived 24 fps reel is timed to the long studio recordings.
+        g.path=nil;g.calls=require("lines");g:embark()
         assert(g.episode==1 and g.chapter==1)
     end
     if i<=433 then
@@ -129,10 +129,10 @@ function R.frame(r,g,i,dt)
     if r.mode=="-pairs" then require("gallery").capture(r,g,i);return end
     local j=math.floor((i-1)/46)+1
     local t=(i-1)%46
-    if i==1 then g:step(.02,{skip=true});g:reset();g.mode="play";g:guide();g.track=1 end
+    if i==1 then g:step(.02,{skip=true});g:reset();g.mode="play";g:guide();g.track=1;g.calls=require("lines") end
     if j<=3 then
         local id=({1,2,3})[j]
-        local row=E.lines[id].lines[({3,1,3})[j]]
+        local row=g.calls[id].lines[({3,1,3})[j]]
         g.mode="dialogue";g.episode=id;g.chapter=id;g.lineTime=row[4]+.99+t*.003
         g:step(.016,{})
     elseif j<=9 then

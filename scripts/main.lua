@@ -25,7 +25,7 @@ local function keys()
         pick=tap(KEY_1) and 1 or tap(KEY_2) and 2 or nil,third=tap(KEY_3)}
 end
 function Start()
-    graphics.windowTitle="潮痕仍在    /    T I D E W A K E"
+    graphics.windowTitle="九号台"
     engine.pauseMinimized=false;engine.maxInactiveFps=60
     W.create()
     local dir="EastSea"
@@ -41,12 +41,14 @@ function Start()
     if not review then T.init() end
     g.master=review and (review.mode=="-seafilm" or review.mode=="-master" or review.mode=="-storyfilm")
     SubscribeToEvent(U.init(),"NanoVGRender","TideFrame")
-    g:start(true)
     for _,arg in ipairs(GetArguments()) do
         if arg=="-show" or arg=="-undersea" then
             g.showOnly=true;g.path=nil;g:start(false);require("gallery").enter(g)
             if arg=="-undersea" then g:step(0,{reef=true}) end
         end
+    end
+    if not g.showOnly then
+        if review then g:start(true) else g:embark() end
     end
     if review and review.mode=="-screen" then
         local sample=keys()
@@ -63,18 +65,26 @@ function TideUpdate(_,data)
     if review then review.raw=raw;review:frame(g,dt)
     else
         local k=T.read(g,keys(),dt)
+        -- Loading and slow frames cap simulation time, but the mixer keeps going.
+        -- Leave one audio buffer of slack and let silent devices advance by dt.
+        if g.mode=="film" then
+            g.movie=math.max(g.movie,g.music.timePosition-dt-.022)
+        elseif g.mode=="dialogue" and not g.tuning and not g.opening then
+            g.lineTime=math.max(g.lineTime,g.voice.timePosition-dt-.022)
+        end
         if not T.menu then g:step(dt,k) end
     end
     local here=W.cam.position
     local shot=(g.mode=="film" and g.cut) or (g.mode=="dialogue" and g.panel and g.panel.row)
         or (g.mode=="photo" and g.photo.index) or 0
     if not previous or previousMode~=g.mode or previousShot~=shot or (previous-here):Length()>5 then cutGuard=2 end
-    local enable=cutGuard<=0
+    local enable=cutGuard<=0 and not (g.opening and g.opening.live)
     if enable~=blurState then require("atmosphere").zone:SetMotionBlurEnabled(enable);blurState=enable end
     cutGuard=math.max(0,cutGuard-1)
     previous,previousMode,previousShot=here,g.mode,shot
 end
 function Stop()
     if g and not review then g:save() end
+    if g and g.opening then g.opening:close() end
     U.close();g=nil
 end

@@ -63,7 +63,7 @@ function M.build(W,light,mats)
     W.subLight=spot;spot.affectVolumetricFog=true;spot.volumetricFogIntensity=.41
 end
 function M.tick(W,g,s,t)
-    W.diver.enabled=g.mode=="dive" or (g.mode=="film" and g.submerged==true)
+    W.diver.enabled=g.mode=="dive" or g.submerged==true
     W.well.enabled=W.diver.enabled
     if W.submix then W.submix.gain=W.diver.enabled and .54 or 0 end
     W.floor.enabled=not W.diver.enabled

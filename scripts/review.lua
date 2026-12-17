@@ -235,21 +235,60 @@ end
 function R:echo(g,dt)
     local i=self.i;local e=require("echo")
     if i==1 then
-        g:step(.01,{skip=true});g:reset();g.mode="play";g:guide()
+        self.savePath=g.path
+        g.path=nil;g:embark()
+        assert(g.mode=="dialogue" and g.episode==1 and (g.opening or g.tuning) and not g.voice.playing)
+        g:step(.08,{skip=true})
+        assert(g.mode=="play" and e.target(g)==e.goals[1] and not g.opening and not g.tuning and not g.voice.playing)
+        g:step(.01,{repeatTalk=true})
+        return
+    end
+    if self.savePath then
+        if g.opening then
+            assert(i<900 and not g.panel and not W.diver.enabled)
+            if g.lineTime<2.2 then g:step(dt,{});return end
+            assert(g.music.attenuation==0)
+            if g.opening.live then
+                local root=require("cast").root
+                assert(root:GetChild("TrialIce").enabled and not root:GetChild("TrialSun").enabled)
+                assert(g.voice.sound==g.opening.clip and not W.boat.enabled)
+            else
+                assert(not g.voice.playing and g.opening.image and g.opening.player:IsPlaying())
+            end
+            print("TIDE opening replay",g.lineTime)
+        elseif g.tuning then
+            assert(i<900 and g.lineTime==0 and not g.voice.playing)
+            g:step(.08,{})
+            return
+        else
+            assert(g.lineTime==0 and g.panel.row==0 and not W.diver.enabled and W.boat.enabled)
+            assert(g.voice.playing and math.abs(g.voice.sound.length-8)<.01)
+            g.lineTime=2.2;g:step(.01,{})
+            assert(W.diver.enabled and g.panel.row==1)
+        end
+        g:step(.01,{skip=true})
+        assert(g.mode=="play" and e.target(g)==e.goals[1] and not g.opening and not g.voice.playing and not W.diver.enabled)
+        local root=require("cast").root
+        assert(W.boat.enabled and not root:GetChild("TrialIce") and not root:GetChild("TrialSun"))
+        g.path=self.savePath;self.savePath=nil
         local f=File(g.path,FILE_WRITE)
         f:WriteLine(cjson.encode({v=1,x=0,z=0,yaw=0,hull=100,water=100,charge=100,parts=0,found=1,looted=0,ending=0,clock=0,upgrade=0,target=2}))
-        f:Close();g:start(false);assert(g.count==1 and g.track==0 and g.chapter==0)
+        f:Close();g:embark();assert(g.mode=="play" and g.count==1 and g.track==0 and g.chapter==0)
         print("TIDE v1 upgrade",g.count)
-        g:step(.02,{story=true});assert(g.mode=="dialogue");self.flags={}
+        g:step(.02,{story=true});assert(g.mode=="dialogue" and (g.opening or g.voice.playing));self.flags={}
         return
     end
     if i>2050 then error("timeout "..g.chapter.." "..g.mode.." "..g.x.." "..g.z) end
     if g.mode=="dialogue" then
-        if g.lineTime>1.69 and not self.flags[g.episode] then
+        assert(g.episode==1 or g.episode>=5,"radio took the helm")
+        if g.lineTime>(g.episode==1 and 2.5 or 1.69) and not self.flags[g.episode] then
             print("TIDE acting",g.episode,g.chapter)
             self:capture("line"..g.episode);self.flags[g.episode]=true
         end
-        g:step(.13,{skip=g.episode~=1 and g.episode<5 and g.lineTime>2.07})
+        g:step(g.opening and dt or .13,{})
+        if g.mode=="play" then
+            assert(not g.opening and e.target(g)==e.goals[1] and g.msg:find("回敲"))
+        end
         self.road=nil
         return
     elseif g.mode=="epilogue" then
@@ -283,7 +322,7 @@ function R:echo(g,dt)
             g:start(false);assert(g.seed==(self.second and 2 or 1) and g.count==1 and g.track==0)
             print("TIDE shore",g.seed,g.chapter,g.count,g.hull)
         end
-        g:step(.05,{})
+        -- Capture the last rendered frame without queuing another ocean pass on exit.
         if self.done==30 then
             self:capture("shore"..g.seed)
             if self.second then
@@ -295,13 +334,17 @@ function R:echo(g,dt)
                 g.track=1;g.seed=0;g.chapter=6;g:save();g:start(false);assert(g.mode=="seed")
                 self.second=true;self.seen=0;self.done=0
             end
-        end
+        else g:step(.05,{}) end
         return
     end
     local b=assert(e.target(g),"goal lost "..g.chapter)
     if self.ch~=g.chapter then
         self.ch=g.chapter;self.road=nil
         print("TIDE voyage",self.ch,g.x,g.z,g.hull)
+        if self.ch>=2 and self.ch<=4 then
+            assert(g.mode=="play" and g.cue==g.calls[self.ch] and g.lastTalk==self.ch)
+            g:step(.04,{up=true});assert(g.speed>0 and g.mode=="play")
+        end
         if self.ch==3 or self.ch==4 then
             g:step(.01,{story=true});assert(g.track==0 and g.count==1)
             g:step(.01,{story=true});g:start(false)

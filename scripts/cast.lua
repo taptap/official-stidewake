@@ -89,11 +89,18 @@ function C.create(W)
     C.key=portraitLights(C.crew[1])
     C.active=false;n:SetDeepEnabled(false)
 end
+function C.show(W)
+    if C.active then return end
+    C.active=true;C.root:SetDeepEnabled(true)
+    W.boat:SetDeepEnabled(false)
+    A.SetPortraitLens(true)
+end
 function C.hide(W)
     if C.active then
         C.active=false;C.root:SetDeepEnabled(false)
         W.dof.enabled=false;W.dof.maxBlur=3.4;W.dof.farBlurScale=.48
         W.boat:SetDeepEnabled(true)
+        A.SetPortraitLens(false)
     end
 end
 local pi=math.pi
@@ -147,8 +154,9 @@ local function perform(a,t,o,look,side)
     m:SetMorphWeight("JawOpen",jaw*ease((jaw-.055)/.18)*(.77-.14*pucker))
     m:SetMorphWeight("Pucker",pucker)
     m:SetMorphWeight("Smile",max(0,o.smile or 0)*(1-.45*pucker))
-    m:SetMorphWeight("BrowUp",min(1,max(0,.04+.75*(o.lift or 0))))
-    m:SetMorphWeight("BrowIn",max(0,-.45*(o.brow or 0)))
+    local brow=o.brow or 0
+    m:SetMorphWeight("BrowUp",min(1,max(0,.04+.88*(o.lift or 0)+.35*max(0,brow))))
+    m:SetMorphWeight("BrowIn",max(0,-.78*brow))
     for _,s in ipairs({-1,1}) do
         local u=t-s*.0025
         local lid
@@ -189,7 +197,7 @@ local function perform(a,t,o,look,side)
     end
 end
 function C.shot(W,g,j,t,o)
-    if not C.active then C.root:SetDeepEnabled(true);C.active=true;W.boat:SetDeepEnabled(false) end
+    C.show(W)
     local a=C.crew[j]
     if C.current~=j or not a.node.enabled or C.crew[1-j].node.enabled then
         C.crew[1-j].node:SetDeepEnabled(false);a.node:SetDeepEnabled(true);C.current=j
