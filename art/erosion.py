@@ -71,6 +71,8 @@ def _barnacle(m,p,u,v,n,r,rng):
     for i in (first,first+1):
         m.vertices.append((*m.vertices[i][:6],1,m.vertices[i][7]))
     m.vertices.append((*add(p,mul(n,height*.27)),*n,.5,3.97))
+    # Reduce the two six-sided rings together, keeping the split UV seam.
+    for i in (2,3,8,9):m.far[first+i]=first+i-2
     for i in range(first,first+12,2):
         m.groups['swash'].extend((i,i+1,i+3,i,i+3,i+2,i+1,first+14,i+3))
 
@@ -97,6 +99,8 @@ def _mussel(m,p,axis,n,length,rng):
             m.vertices.append((*point,*normal,.5+.5*sin(a),5+.951*t))
     tip=len(m.vertices)
     m.vertices.append((*centre(1),*axis,.5,5.951))
+    for j in (0,6,12):
+        for k in (1,4):m.far[first+1+j+k]=first+j+k
     for k in range(6):
         a,b=first+1+k,first+1+(k+1)%6
         idx.extend((first,b,a,tip,a+12,b+12))

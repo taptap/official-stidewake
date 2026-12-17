@@ -302,7 +302,11 @@ function R:echo(g,dt)
             local name=j==0 and "LinChe" or "QiaoLan"
             if self.closeups then name=j==0 and "TrialSun" or "TrialIce" end
             assert(crew[j].node.enabled and not crew[1-j].node.enabled)
-            assert(crew[j].model.model==cache:GetResource("Model","Models/"..name..".mdl"))
+            -- Match the prefab's cache key, including the path fallback in Parts.LoadHarbour.
+            local path="Models/"..name..".mdl"
+            local model=crew[j].model.model
+            local key=model:GetName():match("^uuid://") and cache:GetResUuidPath(path) or path
+            assert(model==cache:GetResource("Model",key))
         end
         local cue=g.episode~=1 and 1.69 or g.opening and 3.55 or 5.5
         if g.lineTime>cue and not self.flags[g.episode] then

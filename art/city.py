@@ -140,7 +140,6 @@ def home():
             T((x,2,z),(x,3.32,z),.04,'nickel')
             B(x,3.29,z,1.5,.072,.07,'bone')
         if i%2: B((i-7)*1.5,1.35,-11,.84,.24,.18,'amber')
-    save('Raft')
 def relay():
     start()
     for y,r,h,c in [(-5,4.85,6,'tar'),(.9,5.23,.62,'flare'),(1.52,4.7,.31,'bone'),(1.83,2.44,2.6,'iron'),(4.4,2.53,.39,'aqua'),(4.79,2.62,.45,'tar'),(5.22,1.12,8,'flare'),(13.2,2,.4,'bone'),(13.6,1.45,1.6,'cyan'),(15.2,1.76,.4,'tar'),(15.6,.17,4,'iron')]:
@@ -181,6 +180,7 @@ def relay():
     for i in range(20):T((-.35,5.45+i*.37,-1.29),(.35,5.45+i*.37,-1.29),.042,'nickel',6)
     erosion.piling(m,0,0,4.85,312)
     save('Relay')
+def legacy_cache():
     start()
     slab(0,-.43,0,2.5,1.76,2,.16,'ochre',.11)
     for i in [-1,1]:
@@ -262,6 +262,7 @@ def rock():
         fin((.49*i,.23,.05),(1*i,.13,-.18),(1*i,.13,-.22),(.49*i,.23,-.13),'tar')
     S((0,0,-.1),(.08,.09,.35),'bone',8,5)
     save('Gull')
+def legacy_blimp():
     start()
     S((0,0,0),(7,7,23),'ash',36,18)
     for i in [-1,1]:
@@ -272,6 +273,7 @@ def rock():
     slab(0,-10,0,4,2,9,.7,'iron')
     B(0,-9.4,0,4.1,.53,8,'warm')
     save('Blimp')
+# Keep home's random draws in sequence so the subsequent skyline stays identical.
 vessel();wheel();home();relay();wind();bridge();rock()
 for i in range(7):tower(i)
 with (ROOT/'scripts/catalog.lua').open('w') as file:

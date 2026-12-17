@@ -60,11 +60,17 @@ function T.tick(W,g,t,dt,s)
         m:SetShaderParameter("pigment",Variant(i==1 and V(.064,.21,.092) or V(.264,.446,.093)))
     end
     local tow=(z==4 or z==5) and g.track==1 and g.mode~="film"
+    local guide=z==4 and g.track==1
     for _,v in ipairs(T.posts) do
-        v[1]:SetDeepEnabled(z==4 and g.track==1)
-        v[2].brightness=10+math.sin(t*4)*6
+        if v[1].enabled~=guide then v[1]:SetDeepEnabled(guide) end
+        if guide then v[2].brightness=10+sin(t*4)*6 end
     end
-    local a=rad(g.yaw)
+    if T.rope[1].enabled~=tow then
+        for _,n in ipairs(T.rope) do n.enabled=tow end
+    end
+    T.tender.enabled=z>=3
+    T.beacon.enabled=z>=3
+    if z<3 then return end
     local x,yaw,zz=-36,0,382
     if tow then
         local angle=rad(g.yaw+g.bank*2.56)
@@ -79,20 +85,16 @@ function T.tick(W,g,t,dt,s)
             end
         end
     elseif z>=6 then x,zz,yaw=-35,13,53 end
-    T.tender.enabled=z>=3
-    T.beacon.enabled=z>=3
-    local h=require("spectrum").sample(x,zz,t,require("ocean").heightScale)
+    local h=require("spectrum").height(x,zz,t,require("ocean").heightScale)
     T.tender.position=V(x,h+.04,zz);T.tender.rotation=Q(sin(t*1.69)*3,yaw,cos(t*1.43)*3)
+    if not tow then return end
     local back=W.boat.position+W.boat.rotation*V(0,.92,-4.52)
     local nose=T.tender.position+T.tender.rotation*V(0,1.14,2.39)
     local prev=back
     for i,n in ipairs(T.rope) do
-        n.enabled=tow
-        if tow then
-            local u=i/#T.rope
-            local p=back+(nose-back)*u-V(0,sin(math.pi*u)*(.62-math.min(.49,math.abs(g.speed)*.031)),0)
-            P.Span(n,prev,p,.076);prev=p
-        end
+        local u=i/#T.rope
+        local p=back+(nose-back)*u-V(0,sin(math.pi*u)*(.62-math.min(.49,math.abs(g.speed)*.031)),0)
+        P.Span(n,prev,p,.076);prev=p
     end
 end
 return T

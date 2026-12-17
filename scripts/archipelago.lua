@@ -21,6 +21,7 @@ local V=Vector3
 ---@field breakers Node[]
 ---@field saltMist Material
 ---@field lampLevel? number
+---@field lastDecision? number
 ---@field waterLayers Material[]
 ---@field well Node
 ---@field wellLight Light
@@ -221,6 +222,7 @@ function W.create()
     end
     -- The two rescue outcomes share the same pier, but change the navigable world.
     W.fleet={}
+    W.lastDecision=nil
     require("marine").build(W,light,mats)
     require("tidal").create(W,model,light,mats)
     for i=1,9 do
@@ -273,12 +275,12 @@ function W.tick(dt,g)
     end
     W.lastSimple=W.simpleHull
     O.heightScale=W.flatSea and 0 or .69+.54*w; O.choppiness=W.flatSea and 0 or 1.41+w*.29
-    O.Update(t,W.cam.position,{vessel=Vector2(g.x,g.z),course=Vector2(math.sin(math.rad(g.yaw)),math.cos(math.rad(g.yaw))),throttle=W.flatWake and 0 or math.min(1,math.abs(g.speed)*.073),scan_radius=g.ping or -5,water_color=V(.002,.034,.047),scatter_color=V(.005,.064,.076)*(.08+.92*s.dayMix),
+    local heading=math.rad(g.yaw)
+    local a,b=math.sin(heading),math.cos(heading)
+    O.Update(t,W.cam.position,{vessel=Vector2(g.x,g.z),course=Vector2(a,b),throttle=W.flatWake and 0 or math.min(1,math.abs(g.speed)*.073),scan_radius=g.ping or -5,water_color=V(.002,.034,.047),scatter_color=V(.005,.064,.076)*(.08+.92*s.dayMix),
         sun_direction=s.mainDir,sun_radiance=s.mainRadiance,foam_threshold=.39-.14*w,rain=w})
     Wash.tick(t,w,s.dayMix)
     local elev,sx,sz=spectrum.sample(g.x,g.z,t,O.heightScale)
-    local heading=math.rad(g.yaw)
-    local a,b=math.sin(heading),math.cos(heading)
     local pitch=-math.deg(math.atan(sx*a+sz*b))*.62-g.speed*.081
     local roll=math.deg(math.atan(sx*b-sz*a))*.78-g.bank
     W.boat.position=V(g.x,elev-.102+math.abs(g.speed)*.0019,g.z)
@@ -294,11 +296,13 @@ function W.tick(dt,g)
     W.saltMist:SetShaderParameter("solar",Variant(s.mainDir))
     W.saltMist:SetShaderParameter("radiance",Variant(s.mainRadiance))
     local eye=W.cam.position
+    local surface=not W.diver.enabled and not W.flatSea
     for _,node in ipairs(W.breakers) do
         local p=node.position
-        node.enabled=not W.diver.enabled and not W.flatSea and (p-eye):LengthSquared()<192*192
-        if node.enabled then
-            p.y=spectrum.sample(p.x,p.z,t,O.heightScale)
+        local active=surface and (p-eye):LengthSquared()<192*192
+        if node.enabled~=active then node.enabled=active end
+        if active then
+            p.y=spectrum.height(p.x,p.z,t,O.heightScale)
             node.position=p
         end
     end
@@ -311,12 +315,16 @@ function W.tick(dt,g)
     local decision=g.mode~="film" and g.ending or 0
     local rise=g.mode=="ending" and math.min(1,(g.endClock or 0)/7.2) or 1
     rise=rise*rise*(3-2*rise)
-    W.refuge:SetDeepEnabled(decision==2)
-    W.pier.r=decision==2 and 22 or -10
-    if decision==2 then W.refuge.position=V(-36,-25+26.5*rise,467) end
-    for i,n in ipairs(W.fleet) do
-        n:SetDeepEnabled(decision==1)
-        if decision==1 then
+    if decision~=W.lastDecision then
+        W.refuge:SetDeepEnabled(decision==2)
+        W.pier.r=decision==2 and 22 or -10
+        for _,n in ipairs(W.fleet) do n:SetDeepEnabled(decision==1) end
+        W.lastDecision=decision
+    end
+    if decision==2 then
+        W.refuge.position=V(-36,-25+26.5*rise,467)
+    elseif decision==1 then
+        for i,n in ipairs(W.fleet) do
             local dir=math.rad((i-5)*16)
             local r=59+12*math.sin(i*4)+83*(1-rise)
             n.position=V(-36+math.sin(dir)*r,.14*math.sin(i+t*1.82),419+math.cos(dir)*r)
@@ -334,6 +342,8 @@ function W.tick(dt,g)
         l.brightness=4+math.sin(t*3+i)*3
         l.color=(W.sites[i].done or decision>0) and Color(1,.36,.07) or Color(.05,.84,1)
     end
-    for i,b in ipairs(W.loot) do b.node.position=V(b.x,.15*math.sin(t*2+i),b.z) end
+    for i,b in ipairs(W.loot) do
+        if b.node.enabled then b.node.position=V(b.x,.15*math.sin(t*2+i),b.z) end
+    end
 end
 return W

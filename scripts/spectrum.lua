@@ -70,6 +70,18 @@ function M.swell()
     }
 end
 
+-- Shore spray and the tender follow elevation only. Keep the phase and
+-- accumulation order identical to the hull's tangent-plane sample.
+local cos=math.cos
+function M.height(x,z,t,scale)
+    local waves,h=M.waves,0
+    for i=1,#waves do
+        local w=waves[i]
+        h=h+w[5]*cos(w[1]*x+w[2]*z+w[3]*t+w[4])
+    end
+    return h*scale
+end
+
 -- Reconstruct the long-wave elevation and the tangent plane of the same
 -- spectrum that drives the GPU. No stall, staging texture or readback.
 function M.sample(x,z,t,scale)

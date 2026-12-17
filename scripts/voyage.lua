@@ -277,21 +277,21 @@ function G:advance(dt,k)
 end
 function G:camera(dt)
     local a=rad(self.yaw+self.orbit)
+    local fx,fz=sin(a),cos(a)
     local towing=self.track==1 and self.chapter>=4 and self.chapter<=5
     local zoom=towing and max(self.zoom,27) or self.zoom
-    local target=V(self.x,2.04,self.z)
     local arm=zoom
     -- Keep the chase camera on the same side as the hull at solid obstacles.
     for _,b in ipairs(W.blocks) do
         local x,z=self.x-b.x,self.z-b.z
-        local q=x*sin(a)+z*cos(a)
+        local q=x*fx+z*fz
         local sep=x*x+z*z-q*q
         if b.r>0 and q>0 and sep<(b.r+1.5)^2 then arm=min(arm,max(3,q-math.sqrt((b.r+1.5)^2-sep))) end
     end
     local lift=2.092+zoom*.182+self.tilt+max(0,11-arm)*.61
     local shake=self.hit*math.sin(W.t*52)*.12
-    local eye=V(self.x-sin(a)*arm,lift+shake,self.z-cos(a)*arm)
-    local focus=V(self.x+sin(a)*8,5.79-max(0,13-arm)*.22,self.z+cos(a)*8)
+    local eye=V(self.x-fx*arm,lift+shake,self.z-fz*arm)
+    local focus=V(self.x+fx*8,5.79-max(0,13-arm)*.22,self.z+fz*8)
     if towing then focus.y=1.21;eye.y=eye.y+.61 end
     W.cam.position=eye;W.cam:LookAt(focus)
     W.eye.fov=W.eye.fov+((towing and 58 or 54)+max(0,self.speed-16)*.51-W.eye.fov)*min(dt*4,1)

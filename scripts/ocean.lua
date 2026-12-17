@@ -31,44 +31,45 @@ local function createPipeline()
     local initial = spectrum.create(N, LENGTH, { windSpeed = 11.0, windDir = Vector2(1.0, 0.45) })
     pipeline.spectrum = createPass("OceanSpectrumCS")
     assert(pipeline.spectrum:CreateBuffer("initial_spectrum", N * N, initial), pipeline.spectrum:GetLastError())
-    pipeline.hx = { pipeline.spectrum:CreateBuffer("height_dx", N * N), ComputeBuffer:new() }
-    pipeline.z = { pipeline.spectrum:CreateBuffer("dz", N * N), ComputeBuffer:new() }
-    assert(pipeline.hx[1] and pipeline.z[1], pipeline.spectrum:GetLastError())
-    assert(pipeline.hx[2]:SetSize("vec4", N * N), pipeline.hx[2]:GetLastError())
-    assert(pipeline.z[2]:SetSize("vec4", N * N), pipeline.z[2]:GetLastError())
-    pipeline.fft = createPass("OceanFftCS")
-    pipeline.resolve = createPass("OceanResolveCS")
-    pipeline.displacement = pipeline.resolve:CreateImage2D("displacement_map", N, N*2)
-    pipeline.previous = pipeline.resolve:CreateImage2D("displacement_map", N, N*2)
-    assert(pipeline.displacement and pipeline.previous, pipeline.resolve:GetLastError())
+    local hx = assert(pipeline.spectrum:CreateBuffer("height_dx", N * N), pipeline.spectrum:GetLastError())
+    local z = assert(pipeline.spectrum:CreateBuffer("dz", N * N), pipeline.spectrum:GetLastError())
+
+    -- OceanFftCS completes all eight stages in one group per 256-point line.
+    -- The column pass can reuse the spectrum buffers after the rows finish.
+    local rows = createPass("OceanFftCS")
+    check(rows, rows:SetBuffer("source_hx", hx))
+    check(rows, rows:SetBuffer("source_z", z))
+    local rowHx = assert(rows:CreateBuffer("target_hx", N * N), rows:GetLastError())
+    local rowZ = assert(rows:CreateBuffer("target_z", N * N), rows:GetLastError())
+    pipeline.rows = rows
+    local columns = createPass("OceanFftCS")
+    check(columns, columns:SetShaderParameter("vertical", true))
+    check(columns, columns:SetBuffer("source_hx", rowHx))
+    check(columns, columns:SetBuffer("source_z", rowZ))
+    check(columns, columns:SetBuffer("target_hx", hx))
+    check(columns, columns:SetBuffer("target_z", z))
+    pipeline.columns = columns
+
+    local rs = createPass("OceanResolveCS")
+    check(rs, rs:SetBuffer("spatial_hx", hx))
+    check(rs, rs:SetBuffer("spatial_z", z))
+    pipeline.resolve = rs
+    pipeline.displacement = rs:CreateImage2D("displacement_map", N, N*2)
+    pipeline.previous = rs:CreateImage2D("displacement_map", N, N*2)
+    assert(pipeline.displacement and pipeline.previous, rs:GetLastError())
 end
 
 local function dispatch(time)
     local sp = pipeline.spectrum
     check(sp, sp:SetShaderParameter("elapsed", time))
     check(sp, sp:DispatchThreads(N, N))
-    local src, dst = 1, 2
-    local fft = pipeline.fft
-    for axis = 0, 1 do
-        check(fft, fft:SetShaderParameter("vertical", axis == 1))
-        local span = 1
-        while span < N do
-            check(fft, fft:SetShaderParameter("span", span))
-            check(fft, fft:SetBuffer("source_hx", pipeline.hx[src]))
-            check(fft, fft:SetBuffer("source_z", pipeline.z[src]))
-            check(fft, fft:SetBuffer("target_hx", pipeline.hx[dst]))
-            check(fft, fft:SetBuffer("target_z", pipeline.z[dst]))
-            check(fft, fft:DispatchThreads(N, N))
-            src, dst, span = dst, src, span * 2
-        end
-    end
+    check(pipeline.rows, pipeline.rows:DispatchGroups(N))
+    check(pipeline.columns, pipeline.columns:DispatchGroups(N))
     local rs = pipeline.resolve
     pipeline.previous,pipeline.displacement=pipeline.displacement,pipeline.previous
     check(rs,rs:SetImage("displacement_map",pipeline.displacement,0))
     check(rs, rs:SetShaderParameter("choppiness", Ocean.choppiness))
     check(rs, rs:SetShaderParameter("height_scale", Ocean.heightScale))
-    check(rs, rs:SetBuffer("spatial_hx", pipeline.hx[src]))
-    check(rs, rs:SetBuffer("spatial_z", pipeline.z[src]))
     check(rs, rs:DispatchThreads(N, N))
 end
 
