@@ -173,6 +173,22 @@ local function closeup(a,t,o,look)
         b.front.rotation=Q(.72*sin(t*3.85+s),2.35*sin(t*3.5+s),1.45*cos(t*4.2+s))
         b.back.rotation=Q(1.6*sin(t*2.88),.7*sin(t*2+s),.6*cos(t*3+s))
     end
+    -- Only the prop hand has articulated fingers on these rigs.
+    local s=a.s
+    local b=a[s]
+    local listening=(o.listen or 0)>0
+    local weight=listening and o.listen or (o.reach or 0)
+    b.upper.rotation=Q(10,s*12,-s*23)
+    b.lower.rotation=Q(39,0,-s*8)
+    b.hand.rotation=b.rest
+    if weight<=0 then return end
+    local target=listening and a.node:WorldToLocal(a.head:LocalToWorld(V(s*.09,.041,-.016))) or V(0,-3.362,-3.17)
+    local finger=b.hand:WorldToLocal(b.tip.worldPosition)*10
+    local direction=listening and V(-s*.24,1,.25) or V(-s*.45,-.32,-1)
+    local palm=Q(finger:Normalized(),direction:Normalized())
+    local start=a.node:WorldToLocal(b.hand.worldPosition)
+    local wrist=mix(start,target-palm*finger,weight)+V(s*.44,.32,-.65)*sin(pi*weight)
+    a:poseArm(s,wrist,b.hand.worldRotation:Slerp(palm,weight))
 end
 local function perform(a,t,o,look,side)
     if a.lights.enabled~=(not o.soft) then a.lights:SetDeepEnabled(not o.soft) end

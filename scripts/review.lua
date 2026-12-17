@@ -52,6 +52,13 @@ function R:frame(g,dt)
         if not row then print("TIDE cast complete",LIGHT_RECT,cast.key.lightType);engine:Exit();return end
         A.tod=17.47
         W.tick(.016,g);cast.shot(W,g,row[1],row[2],row[3])
+        local a=cast.crew[row[1]]
+        if a.rig and (row[3].listen or row[3].reach) then
+            local s=a.s
+            local target=row[3].listen and a.head.worldPosition or a.node:LocalToWorld(V(0,-3.362,-3.17))
+            local distance=a[s].tip.worldPosition:DistanceToPoint(target)
+            assert(distance<(row[3].listen and 1.2 or .25),"missed gesture "..j..": "..distance)
+        end
         if i%33==0 then self:capture("act"..j) end
         return
     end
