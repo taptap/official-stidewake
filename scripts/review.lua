@@ -345,8 +345,12 @@ function R:echo(g,dt)
             assert(g.mode=="play" and g.cue==g.calls[self.ch] and g.lastTalk==self.ch)
             g:step(.04,{up=true});assert(g.speed>0 and g.mode=="play")
         end
-        if self.ch==3 or self.ch==4 then
+        if self.ch==2 then
+            g:step(.04,{dive=true})
+            assert(g.msgTime>0 and g.msg:find("潜航器") and g.cue==g.calls[2] and g.rxTime>0,"alert interrupted call")
+        elseif self.ch==3 or self.ch==4 then
             g:step(.01,{story=true});assert(g.track==0 and g.count==1)
+            assert(not g.cue and g.rxTime==0)
             g:step(.01,{story=true});g:start(false)
             assert(g.chapter==self.ch and g.track==1)
         end

@@ -62,7 +62,6 @@ function G:restore()
     return true
 end
 function G:alert(msg,duration)
-    self.cue=nil
     self.msg=msg;self.msgTime=duration or 3.4
 end
 function G:radio(i)
@@ -73,8 +72,8 @@ end
 ---@param cue TideRadio
 function G:receive(cue)
     play(self.voice,cue.clip,.94)
-    self.cue=cue;self.rxTime=0
-    self.msg,self.msgTime=cue.lead,self.voice.sound.length
+    self.cue=cue
+    self.rx,self.rxTime=cue.lead,self.voice.sound.length
 end
 function G:reset()
     self.chapter,self.track,self.seed,self.lastTalk=0,0,0,0
@@ -192,6 +191,18 @@ function G:advance(dt,k)
     if (k.restart or self.resetTime>=2) and self.ending>0 then
         self:reset();self:guide();self:save();self:start(false);self:alert("已开始新航程");return
     end
+    self.msgTime=max(0,self.msgTime-dt);self.rxTime=max(0,self.rxTime-dt)
+    if self.cue then
+        -- The radio can finish and release its clip while the chart pauses navigation.
+        local clip=self.voice.sound
+        if not clip or self.rxTime==0 or (audio.playing and not self.voice.playing) then
+            self.rxTime,self.cue=0,nil
+        else
+            local t=audio.playing and self.voice.timePosition or clip.length-self.rxTime
+            self.rxTime=max(0,clip.length-t)
+            if t>=self.cue.at then self.rx=self.cue.tail end
+        end
+    end
     if k.dive then
         for i,b in ipairs(W.sites) do
             if self:distance(b)<38 then
@@ -205,18 +216,6 @@ function G:advance(dt,k)
     end
     local s=self.speed
     self.clock=self.clock+dt;self.autosave=self.autosave+dt
-    self.msgTime=max(0,self.msgTime-dt);self.rxTime=max(0,self.rxTime-dt)
-    if self.cue then
-        -- The radio can finish and release its clip while the chart pauses navigation.
-        local clip=self.voice.sound
-        if not clip or self.msgTime==0 or (audio.playing and not self.voice.playing) then
-            self.msgTime,self.cue=0,nil
-        else
-            local t=audio.playing and self.voice.timePosition or clip.length-self.msgTime
-            self.msgTime=max(0,clip.length-t)
-            if t>=self.cue.at then self.msg=self.cue.tail end
-        end
-    end
     self.hit=max(0,self.hit-dt);self.cool=max(0,self.cool-dt)
     if self.ping>=0 then self.ping=self.ping+dt*66;if self.ping>305 then self.ping=-5 end end
     if k.scan and self.cool==0 then

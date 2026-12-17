@@ -109,6 +109,24 @@ local function menu(g,w,h)
     end
     txt(body,18,x,y+211,photo and "拖动环视   /   双指变焦   /   轻触画面恢复界面" or "拖回起点消耗 1 个零件   /   隐藏界面后轻触恢复",gray,mid)
 end
+local function notice(g,x,y,hint)
+    local msg=hint or (g.msgTime>0 and g.msg)
+    local extra
+    if g.rxTime>0 then
+        if g.cue then extra=msg;msg=g.rx
+        elseif not hint then msg=g.rx end
+    end
+    if not msg then return end
+    -- Keep the subtitle in place and grow toward the centre of the screen.
+    local width,height,size=506,44,16
+    if T.active then width,height,size=548,48,20 end
+    local offset=extra and size+8 or 0
+    local start=y-height/2-(T.active and 0 or offset)
+    rect(x-width/2,start,width,height+offset,ink)
+    rect(x-width/2,start,T.active and 4 or 3,height+offset,gold)
+    txt(body,size,x,y,msg,bright,mid)
+    if extra then txt(body,size-1,x,y+(T.active and offset or -offset),extra,sea,mid) end
+end
 local function sailing(g,w,h,mission)
     local x,r,b=w/2,rightSide,bottom
     local action,canDive,hint
@@ -144,11 +162,7 @@ local function sailing(g,w,h,mission)
         txt(body,19,a-66,b-42,({"船体","淡水","电量"})[i],bright)
         rect(a-18,b-45,78,6,edge);rect(a-18,b-45,math.max(0,v)*.78,6,v<24 and gold or sea)
     end
-    local msg=hint or (g.rxTime>0 and g.rx or g.msgTime>0 and g.msg)
-    if msg then
-        rect(x-274,top+91,548,48,ink);rect(x-274,top+91,4,48,gold)
-        txt(body,20,x,top+115,msg,bright,mid)
-    end
+    notice(g,x,top+115,hint)
 end
 local function movie(g,w,h)
     local t=g.movie;local bar=math.max(38,(h-w/2.39)/2)
@@ -359,11 +373,7 @@ local function hud(g,w,h)
         if g.chapter==4 then near="穿过两盏蓝灯之间" end
     end
     if near then rect(x-118,h*.63,236,37,ink);txt(bold,16,x,h*.63+18,near,sea,mid) end
-    if g.rxTime>0 or g.msgTime>0 then
-        local s=g.rxTime>0 and g.rx or g.msg
-        rect(x-253,h-113,506,44,ink);rect(x-253,h-113,3,44,gold)
-        txt(body,16,x,h-91,s,bright,mid)
-    end
+    notice(g,x,h-91)
     local keys="WASD  驾驶     Shift  加速     空格  制动     Q  扫描     E  交互     Tab  切换     M  航图     F1  摄影"
     local vg=c --[[@as NVGContextWrapper]]
     nvgFontBlur(vg,1.5);txt(body,13,x,h-30,keys,black,mid)

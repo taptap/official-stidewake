@@ -46,7 +46,7 @@ function E.exit(g)
     g:save()
 end
 function E.choose(g)
-    if g.cue then g.voice:Stop() end
+    if g.cue then g.voice:Stop();g.cue=nil;g.rxTime=0 end
     if g.track==1 then
         g.track=0;g:alert("切换至主航线   /   支线进度已保留")
     elseif g.chapter==0 then
