@@ -74,8 +74,6 @@ function C.create(W)
     local n=W.scene:CreateChild("ChartHouse")
     n.position=V(8,12,-4)
     C.root=n
-    C.crew[0]=createActor(n,0,"LinChe","LinCheDetail")
-    C.crew[1]=createActor(n,1,"QiaoLan","QiaoLanRain")
     build(n,"Cabin",{
         led=P.Material(Color(.17,.93,1),.18,0,V(.08,3.5,4.2)),
         warm=P.Material(Color(1,.472,.132),.19,0,V(5.2,1.45,.275)),
@@ -85,9 +83,16 @@ function C.create(W)
         cloth=P.Material(Color(.128,.206,.228),.71,.1),
         shell=P.Material(Color(.992,.324,.067),.31,.22),
     })
+    C.active=false;n:SetDeepEnabled(false)
+end
+-- The opening only uses the cabin. Load the seated crew before their first cue.
+function C.prepareCrew()
+    if C.crew[0] then return end
+    C.crew[0]=createActor(C.root,0,"LinChe","LinCheDetail")
+    C.crew[1]=createActor(C.root,1,"QiaoLan","QiaoLanRain")
     portraitLights(C.crew[0])
     C.key=portraitLights(C.crew[1])
-    C.active=false;n:SetDeepEnabled(false)
+    C.root:SetDeepEnabled(false)
 end
 function C.show(W)
     if C.active then return end
@@ -197,6 +202,7 @@ local function perform(a,t,o,look,side)
     end
 end
 function C.shot(W,g,j,t,o)
+    C.prepareCrew()
     C.show(W)
     local a=C.crew[j]
     if C.current~=j or not a.node.enabled or C.crew[1-j].node.enabled then

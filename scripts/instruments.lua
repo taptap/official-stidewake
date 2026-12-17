@@ -388,14 +388,17 @@ local function story(g,w,h)
     local x=w*.5
     if g.mode=="dialogue" then
         if g.opening or g.tuning then
-            if not (g.opening and g.opening.live and g.opening.started) then rect(0,0,w,h,black) end
-            if not g.opening or not g.opening:draw(c,w,h) then
+            if g.opening and g.opening.started then
+                g.opening:draw(c,w,h)
+            else
+                rect(0,0,w,h,black)
                 local y=h*.5
                 emblem(x,y-55,24,sea)
                 line(x-98,y-55,x-46,y-55,edge);line(x+46,y-55,x+98,y-55,edge)
-                local listen=g.opening and not g.opening.live and g.opening.listen and g.opening.image
-                txt(bold,23,x,y+5,listen and "点击接听九号台" or "正在接入九号台",bright,mid)
-                rhythm(x,y+53,listen and 3 or g.tuning and (g.tuning-1)//3 or 0,0)
+                -- Queue even a tap that begins and ends between two updates.
+                if g.awaitAnswer then T.region("answer",x,y,w,h) end
+                txt(bold,23,x,y+5,g.awaitAnswer and "点击接听九号台" or "正在接入九号台",bright,mid)
+                rhythm(x,y+53,g.opening and g.opening.warmup//4 or g.tuning//4,0)
             end
             if not T.active and not g.master then
                 txt(body,15,w-36,41,"空格    跳过",black,right)

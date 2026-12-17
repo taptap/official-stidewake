@@ -1,21 +1,25 @@
 -- Five seconds on Channel Nine. Use the same chart house as the later calls,
 -- but release the close-up rigs before the crew takes its seats again.
 local W=require('archipelago')
+local A=require('atmosphere')
 local C=require('cast')
 local P=require('parts')
 local wardrobe={
     TrialIce={'IceFace','IceLens','IceLashes','IceTeeth','IceDuct','IceShirt','IceCans','IceTowel','IceBody','IceHair'},
     TrialSun={'SunLashes','SunLens','SunDuct','SunFace','SunTeeth','SunShirt','SunCans','SunBody','SunHair'},
+    DeepPort={'Rubber','Seal','Machined','Gunmetal','Flooded','SaltGlass'},
+    ChannelNine={'Rubber','Gunmetal','Seal','Volt','TX','Machined'},
 }
 local V,Q=Vector3,Quaternion
 local min,max,sin,cos=math.min,math.max,math.sin,math.cos
 ---@class TideKnock
 ---@field game TideVoyage
 ---@field clip Sound
----@field position number
+---@field captureMode SkyCaptureUpdateMode
+---@field gamma? Vector4
 ---@field warmup integer
 ---@field started boolean
-local stage={live=true};stage.__index=stage
+local stage={};stage.__index=stage
 local ice,sun,cabin,radio,here
 
 local function light(parent,x,y,z,r,g,b,power,shadow)
@@ -72,15 +76,37 @@ local function role(name,s)
 end
 
 ---@param game TideVoyage
----@return TideKnock
+---@return TideKnock|nil
 function stage.new(game)
+    -- The optional close-ups must not displace the ship's own call on a public install.
+    if not cache:Exists('Sounds/SeaKnock.wav') then return end
+    for name,slots in pairs(wardrobe) do
+        if not cache:Exists('Models/'..name..'.mdl') or not cache:Exists('Prefabs/Harbour/'..name..'.xml') then return end
+        for _,key in ipairs(slots) do
+            if not cache:Exists('Materials/Harbour/'..key..'.xml') then return end
+        end
+    end
+    return setmetatable({game=game,warmup=0,started=false},stage)
+end
+
+function stage:prepare()
+    -- A replay may start in a storm. Relight the close-ups at the original dusk.
+    self.tod,self.weather,self.target,self.wet=A.tod,A.weather,A.weatherTarget,A.wet
+    A.tod,A.weather,A.weatherTarget,A.wet=17.48,0,0,0
+    -- The web composite lifts the midtones, especially in the chart house.
+    if GetPlatform()=='Web' and graphics:GetDeferredSupport() then self.gamma=A.zone.colorGamma end
+    -- A sky recapture on the cut can leave the receiver's seat empty for one
+    -- frame. Capture dusk during warm-up and keep that lighting for both shots.
+    self.captureMode=A.capture.updateMode
+    A.capture.updateMode=SKY_CAPTURE_MANUAL
+    if A.capture.supported then A.capture:RequestCapture() end
     ice=role('TrialIce',-1);sun=role('TrialSun',1)
     cabin=assert(C.root:GetChild('Cabin'))
     local port=ice.n:CreateChild('Scuttle')
-    P.LoadHarbour(port,'DeepPort',{'Rubber','Seal','Machined','Gunmetal','Flooded','SaltGlass'})
+    P.LoadHarbour(port,'DeepPort',wardrobe.DeepPort)
     port.position=V(-.91,1.81,-3.39)
     radio=sun.n:CreateChild('Receiver')
-    P.LoadHarbour(radio,'ChannelNine',{'Rubber','Gunmetal','Seal','Volt','TX','Machined'})
+    P.LoadHarbour(radio,'ChannelNine',wardrobe.ChannelNine)
     radio.scale=V(.9,1.62,1)
     light(ice.n,3.22,4.30,-5.12,1,.74,.42,370,.74)
     light(ice.n,-3.9,4.15,-4.7,.63,.69,1,88)
@@ -93,12 +119,16 @@ function stage.new(game)
     light(sun.n,3.46,4.85,1.94,1,.56,.26,468,.08)
     light(sun.n,0,-2.86,-5.47,1,.67,.54,35)
     C.root:SetDeepEnabled(false)
-    local clip=assert(cache:GetResource('Sound','Sounds/SeaKnock.wav'))
-    return setmetatable({game=game,clip=clip,position=0.0,warmup=0,started=false},stage)
+    self.clip=assert(cache:GetResource('Sound','Sounds/SeaKnock.wav'))
 end
 
 function stage:close()
+    if not ice then return end
     self.game.voice:Stop()
+    A.tod,A.weather,A.weatherTarget,A.wet=self.tod,self.weather,self.target,self.wet
+    if self.gamma then A.zone.colorGamma=self.gamma end
+    A.capture.updateMode=self.captureMode
+    if A.capture.supported then A.capture:RequestCapture() end
     ice.n:Remove();sun.n:Remove()
     ice,sun,cabin,radio,here=nil,nil,nil,nil,nil
 end
@@ -245,13 +275,19 @@ local function pose(f,g,dt)
     if not C.active or here~=a then
         if not C.active then
             C.show(W)
-            for i=0,1 do C.crew[i].node:SetDeepEnabled(false) end
+            for _,actor in pairs(C.crew) do actor.node:SetDeepEnabled(false) end
         end
         ice.n:SetDeepEnabled(a==ice);sun.n:SetDeepEnabled(a==sun);cabin:SetDeepEnabled(a==sun)
         C.root.position=a==ice and V(73,8.1,96) or V(8,12,-4)
+        if g.opening.gamma then A.zone.colorGamma=Vector4(1,1,1,a==ice and .96 or .92) end
         here=a
     end
     if a==ice then knock(f) else listen(f) end
+    -- Keep the knuckles and receiver in the same 16:9 gate on narrower displays.
+    local aspect=graphics.width/graphics.height
+    if aspect<16/9 then
+        W.eye.fov=2*math.deg(math.atan(math.tan(math.rad(W.eye.fov)/2)*(16/9)/aspect))
+    end
     W.tick(dt,g)
     W.dof.enabled=true
     local target=(a[-1].eye.worldPosition+a[1].eye.worldPosition)*.5
@@ -267,17 +303,19 @@ function stage:step(dt)
     -- first material compilation must not consume the first two knocks.
     if self.warmup<12 then
         self.warmup=self.warmup+1
+        if self.warmup==5 then self:prepare() end
         if self.warmup<=4 then W.tick(0,g)
         else pose(self.warmup<=8 and 70 or 0,g,0) end
         return
     end
+    if g.awaitAnswer then return end
     if not self.started then
         self.started=true;g.voice:Play(self.clip,0,.94)
     else
-        self.position=max(self.position+dt,g.voice.timePosition-.019)
+        g.lineTime=max(g.lineTime+dt,g.voice.timePosition-.019)
     end
-    if self.position+1e-6>=5 then return 'ended' end
-    pose(self.position*24,g,dt)
+    if g.lineTime+1e-6>=self.clip.length then return true end
+    pose(g.lineTime*24,g,dt)
 end
 
 local function bubbles(vg,mid,f)
@@ -313,20 +351,24 @@ end
 
 ---@param vg NVGContextWrapper
 function stage:draw(vg,w,h)
-    if not self.started then return false end
-    local f=self.position*24
-    local width=w*720/h
-    nvgSave(vg);nvgScale(vg,h/720,h/720)
-    if f<58 then bubbles(vg,width/2,f) end
+    local f=self.game.lineTime*24
+    local scale=min(w/1280,h/720)
+    local x,y=(w-1280*scale)/2,(h-720*scale)/2
+    nvgSave(vg);nvgTranslate(vg,x,y);nvgScale(vg,scale,scale)
+    if f<58 then bubbles(vg,640,f) end
     local line=(f>=40 and f<58 and '听得到不？') or (f>=77 and f<90 and '姐？') or (f>=90 and f<111 and '是你嗦？')
-    nvgBeginPath(vg);nvgRect(vg,0,532,width,188)
+    nvgBeginPath(vg);nvgRect(vg,0,532,1280,188)
     nvgFillPaint(vg,nvgLinearGradient(vg,0,532,0,720,nvgRGBA(2,8,16,0),nvgRGBA(2,8,16,112)));nvgFill(vg)
     if line then
         nvgFontFace(vg,'Tide Heading');nvgFontSize(vg,30);nvgTextAlign(vg,NVG_ALIGN_CENTER|NVG_ALIGN_MIDDLE)
-        nvgFillColor(vg,nvgRGBA(0,4,10,212));nvgFontBlur(vg,3);nvgText(vg,width/2,648,line,nil)
-        nvgFontBlur(vg,0);nvgFillColor(vg,nvgRGBA(254,249,235,255));nvgText(vg,width/2,646,line,nil)
+        nvgFillColor(vg,nvgRGBA(0,4,10,212));nvgFontBlur(vg,3);nvgText(vg,640,648,line,nil)
+        nvgFontBlur(vg,0);nvgFillColor(vg,nvgRGBA(254,249,235,255));nvgText(vg,640,646,line,nil)
     end
     nvgRestore(vg)
-    return true
+    if x<=0 and y<=0 then return end
+    nvgBeginPath(vg)
+    if x>0 then nvgRect(vg,0,0,x,h);nvgRect(vg,w-x,0,x,h) end
+    if y>0 then nvgRect(vg,0,0,w,y);nvgRect(vg,0,h-y,w,y) end
+    nvgFillColor(vg,nvgRGBA(2,6,9,255));nvgFill(vg)
 end
 return stage
