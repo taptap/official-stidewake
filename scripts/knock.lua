@@ -38,8 +38,10 @@ local function light(parent,x,y,z,r,g,b,power,shadow)
     return l
 end
 
-local function role(name,s)
-    local n=C.root:CreateChild(name)
+function stage.actor(index,opening)
+    local name=index==0 and 'TrialSun' or 'TrialIce'
+    local s=index==0 and 1 or -1
+    local n=C.root:CreateChild(opening and name or 'Cast'..index)
     local rig=n:CreateChild('Rig')
     P.LoadHarbour(rig,name,wardrobe[name])
     rig:SetScale(10);rig.position=V(0,-14.55,0)
@@ -60,7 +62,7 @@ local function role(name,s)
             clav=bone('clavicle_'..suffix),eye=bone('eye_'..suffix..(s==1 and '_02' or '')),
             front=bone('hair_front_01_'..suffix),back=bone('hair_back_01_'..suffix)}
         a[sign]=arm
-        if sign==s then
+        if opening and sign==s then
             a.fingers={}
             for i,finger in ipairs({'index','middle','ring','pinky','thumb'}) do
                 local joints={}
@@ -70,22 +72,34 @@ local function role(name,s)
         else
             arm.upper.rotation=Q(10,sign*12,-sign*23)
             arm.lower.rotation=Q(39,0,-sign*8)
+            if not opening and sign==s then
+                arm.tip=bone('index_03_'..suffix)
+                arm.rest=arm.hand.rotation
+            end
         end
     end
+    if not opening then
+        a.poseArm=stage.arm
+        a.node=n;a.model=model;a.eyes={[-1]=a[-1].eye,[1]=a[1].eye}
+    end
     return a
+end
+
+function stage.available()
+    if not cache:Exists('Sounds/SeaKnock.wav') then return false end
+    for name,slots in pairs(wardrobe) do
+        if not cache:Exists('Models/'..name..'.mdl') or not cache:Exists('Prefabs/Harbour/'..name..'.xml') then return false end
+        for _,key in ipairs(slots) do
+            if not cache:Exists('Materials/Harbour/'..key..'.xml') then return false end
+        end
+    end
+    return true
 end
 
 ---@param game TideVoyage
 ---@return TideKnock|nil
 function stage.new(game)
-    -- The optional close-ups must not displace the ship's own call on a public install.
-    if not cache:Exists('Sounds/SeaKnock.wav') then return end
-    for name,slots in pairs(wardrobe) do
-        if not cache:Exists('Models/'..name..'.mdl') or not cache:Exists('Prefabs/Harbour/'..name..'.xml') then return end
-        for _,key in ipairs(slots) do
-            if not cache:Exists('Materials/Harbour/'..key..'.xml') then return end
-        end
-    end
+    if not stage.available() then return end
     return setmetatable({game=game,warmup=0,started=false},stage)
 end
 
@@ -100,7 +114,7 @@ function stage:prepare()
     self.captureMode=A.capture.updateMode
     A.capture.updateMode=SKY_CAPTURE_MANUAL
     if A.capture.supported then A.capture:RequestCapture() end
-    ice=role('TrialIce',-1);sun=role('TrialSun',1)
+    ice=stage.actor(1,true);sun=stage.actor(0,true)
     cabin=assert(C.root:GetChild('Cabin'))
     local port=ice.n:CreateChild('Scuttle')
     P.LoadHarbour(port,'DeepPort',wardrobe.DeepPort)
@@ -185,8 +199,8 @@ local function expression(a,f,lid,wide,worry,press,gaze,tilt,breath,relief)
 end
 
 -- The grip follows a prop or the glass in cabin space, independent of chest movement.
-local function arm(a,goal,rotation,curl)
-    local s=a.s;local b=a[s]
+function stage.arm(a,s,goal,rotation,curl)
+    local b=a[s]
     local joint=a.n:WorldToLocal(b.upper.worldPosition)
     local upper=b.lower.position:Length()*10;local lower=b.hand.position:Length()*10
     local d=goal-joint;local axis=d:Normalized()
@@ -200,6 +214,7 @@ local function arm(a,goal,rotation,curl)
     b.upper.rotation=b.clav.worldRotation:Inverse()*q
     b.lower.rotation=q:Inverse()*fore
     b.hand.rotation=fore:Inverse()*rotation
+    if not curl then return end
     for i=1,4 do
         local hand=a.fingers[i]
         hand[1].rotation=Q(0,0,-s*(curl*(43+i*2.5)))
@@ -238,7 +253,7 @@ local function knock(f)
     -- Put the middle knuckle on the fixed glass plane (z = -3.376) on each beat.
     local wrist=V(-2.09+.12*hit-.07*speak,1.20+.034*sin(f*.43)+.23*hit-.79*speak,-1.31-1.064*hit+.3*speak)
     local angle=Q(-10+20*(1-hit)-11*speak,-7+6*sin(f*.2)*(1-hit),8+6*(1-hit))
-    arm(ice,wrist,angle*Q(.435630,.532125,-.503543,-.522985),.96+.05*hit-.21*speak)
+    stage.arm(ice,ice.s,wrist,angle*Q(.435630,.532125,-.503543,-.522985),.96+.05*hit-.21*speak)
     ice.shimmer.brightness=546+32*cos(f*.145)
     W.cam.position=C.root.position+V(-.91,1.73,-9.52)
     W.cam:LookAt(C.root.position+V(-.91,1.73,0));W.eye.fov=24.5
@@ -262,7 +277,7 @@ local function listen(f)
     sun[1].clav.rotation=Q(0,10+5*lift,3*lift)
     local palm=Q(5+7*lift,-11+6*lift,5+6*lift)
     local hand=V(1.52-.29*lift+.1*release,-.25+.64*lift-.21*release+.04*cos(.2*f),-.89-.51*lift+.08*release)
-    arm(sun,hand,palm*Q(.660514,.743335,.087112,-.059880),.578)
+    stage.arm(sun,sun.s,hand,palm*Q(.660514,.743335,.087112,-.059880),.578)
     radio.position=hand+palm*V(-.098,.454,-.575)
     radio.rotation=palm
     local move=ease(f,58,118)

@@ -52,6 +52,13 @@ function R:frame(g,dt)
         if not row then print("TIDE cast complete",LIGHT_RECT,cast.key.lightType);engine:Exit();return end
         A.tod=17.47
         W.tick(.016,g);cast.shot(W,g,row[1],row[2],row[3])
+        local a=cast.crew[row[1]]
+        if a.rig and (row[3].listen or row[3].reach) then
+            local s=a.s
+            local target=row[3].listen and a.head.worldPosition or a.node:LocalToWorld(V(0,-3.362,-3.17))
+            local distance=a[s].tip.worldPosition:DistanceToPoint(target)
+            assert(distance<(row[3].listen and 1.2 or .25),"missed gesture "..j..": "..distance)
+        end
         if i%33==0 then self:capture("act"..j) end
         return
     end
@@ -289,9 +296,18 @@ function R:echo(g,dt)
     if i>2050 then error("timeout "..g.chapter.." "..g.mode.." "..g.x.." "..g.z) end
     if g.mode=="dialogue" then
         assert(g.episode==1 or g.episode>=5,"radio took the helm")
+        if g.panel and g.episode>=5 then
+            local crew=require("cast").crew
+            local j=g.calls[g.episode].lines[g.panel.row][1]
+            local name=j==0 and "LinChe" or "QiaoLan"
+            if self.closeups then name=j==0 and "TrialSun" or "TrialIce" end
+            assert(crew[j].node.enabled and not crew[1-j].node.enabled)
+            assert(crew[j].model.model==cache:GetResource("Model","Models/"..name..".mdl"))
+        end
         local cue=g.episode~=1 and 1.69 or g.opening and 3.55 or 5.5
         if g.lineTime>cue and not self.flags[g.episode] then
             if g.opening then
+                self.closeups=true
                 local root=require("cast").root
                 assert(not root:GetChild("TrialIce").enabled and root:GetChild("TrialSun").enabled)
                 assert(root:GetChild("Cabin").enabled and W.dof.enabled and not W.boat.enabled)
