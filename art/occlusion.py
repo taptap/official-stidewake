@@ -46,3 +46,16 @@ def bake(mesh,samples=64):
     v[:,6]=np.clip(weights[:,0]/np.maximum(weights[:,1],.01),0,1)
     print('Baked',len(v),'vertices',len(faces),'triangles. AO:',np.percentile(v[:,6],[5,50,95]))
     mesh.vertices=v
+
+def bake_structure(mesh):
+    # Only projected finishes have a free UV. Preserve the glass, dials, foliage and lamps.
+    opaque={'iron','rust','tar','ash','bone','moss','ochre','flare','nickel','breakstone'}
+    indices=[i for key,group in mesh.groups.items() if key in opaque for i in group]
+    data=np.asarray(mesh.vertices)
+    bake(mesh)
+    data[indices,6]=mesh.vertices[indices,6]
+    data[indices,7]=10
+    # Shells and fronds use U for fluting and veins; only the substrate takes AO.
+    shore=[i for i in mesh.groups.get('swash',[]) if data[i,7]<3]
+    data[shore,6]=mesh.vertices[shore,6]
+    mesh.vertices=data

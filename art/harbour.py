@@ -1,5 +1,6 @@
 """Build editor prefabs from the submesh order exported by the model generators."""
 import json
+import math
 import re
 import subprocess
 import sys
@@ -46,7 +47,51 @@ def prefab(name, slots, screen=False):
     ET.SubElement(comp, 'attribute', name='Material', value='Material;'+';'.join(links))
     if not sky and not screen and name not in ('Spume','Medusa'):
         ET.SubElement(comp, 'attribute', name='Cast Shadows', value='true')
+    if name in ('Gantry','CityLine','Halo'):
+        lights_and_mist(node, name)
     save(node, prefabs/f'{name}.xml')
+
+
+def lights_and_mist(node, name):
+    # On the tilted ring, place the lamp rooms and sea fog in the same
+    # horizontal frame as the concrete bearings in shipyard.wheel.
+    def child(label, x, y, z):
+        obj=ET.SubElement(node,'node',id=str(4+len(node.findall('node'))*2))
+        ET.SubElement(obj,'attribute',name='Name',value=label)
+        if name=='Halo':
+            a=math.radians(9)
+            x,y=math.cos(a)*x-math.sin(a)*(y-68),math.sin(a)*x+math.cos(a)*(y-68)
+            ET.SubElement(obj,'attribute',name='Rotation',value=f'{math.cos(a/2):.8f} 0 0 {math.sin(a/2):.8f}')
+        ET.SubElement(obj,'attribute',name='Position',value=f'{x:.4f} {y:.4f} {z:.4f}')
+        return obj
+
+    def lamp(x,y,z,r,power):
+        obj=child('WorkLight',x,y,z)
+        light=ET.SubElement(obj,'component',type='Light',id=str(int(obj.get('id'))+1))
+        for key,value in [('Color','1 0.466 0.194 1'),('Range',r),('Brightness Multiplier',power),
+                          ('Specular Intensity',.23),('Volumetric Fog Intensity',.38)]:
+            ET.SubElement(light,'attribute',name=key,value=str(value))
+
+    def mist(x,y,z,extent,density):
+        obj=child('SaltAir',x,y,z)
+        ET.SubElement(obj,'attribute',name='Scale',value=extent)
+        fog=ET.SubElement(obj,'component',type='LocalFogVolume',id=str(int(obj.get('id'))+1))
+        for key,value in [('Albedo','0.74 0.87 1 1'),('Radial Extinction',density),('Radial Falloff',1.38),('Phase G',.52)]:
+            ET.SubElement(fog,'attribute',name=key,value=str(value))
+
+    if name=='Gantry':
+        for f in (-1,1):lamp(2.31*f,13.54,4.61*f,8,26)
+    elif name=='CityLine':
+        for f in (-1,1):
+            for x in (-19.36,-4.84,14.52):lamp(x,30.28,f*6.91,11,76)
+        lamp(6.2,36.85,-11.52,9,39)
+        lamp(6.2,26.73,-10.41,6,13)
+        mist(-4,28,0,'35 12 16',.013)
+        mist(49,2,0,'53 11 27',.009)
+    elif name=='Halo':
+        for f in (-1,1):
+            for k in (-1,1):lamp(f*101+6*k,9.91,-14.36,13,47)
+            mist(f*101,3,-3,'49 14 46',.0095)
 
 
 def atmosphere():
@@ -77,13 +122,18 @@ def rigging():
 
 
 def port():
+    material('breakstone', 'Breakstone', {'aggregate':'Nacre','sediment':'Coralline','fouling':'Encrust'})
+    material('swash', 'Swash', {'bed':'Scarp','sediment':'Coralline','fouling':'Encrust','sheet':'Platework'})
+    material('glaze', 'Salt', pigment=(.009,.042,.058), finish=(.29,.49,1))
+    for name, rgb in [('undergrowth',(.057,.118,.062)),('needles',(.13,.243,.076)),('tips',(.32,.414,.105))]:
+        material(name, 'Canopy', {'sprig':'Sprig'}, leaf=rgb)
     for name, rgb, finish in [
-        ('iron',(.029,.05,.064),(.49,.57)), ('rust',(.314,.033,.005),(.71,.19)),
-        ('tar',(.005,.012,.016),(.56,.24)), ('ash',(.168,.24,.24),(.58,.36)),
-        ('bone',(.672,.632,.476),(.49,.21)), ('moss',(.008,.203,.194),(.55,.29)),
-        ('ochre',(1,.325,.004),(.45,.19)), ('flare',(1,.069,.003),(.36,.18)),
+        ('iron',(.055,.091,.101),(.49,.57)), ('rust',(.257,.057,.024),(.71,.19)),
+        ('tar',(.012,.019,.025),(.56,.24)), ('ash',(.225,.261,.244),(.58,.36)),
+        ('bone',(.542,.511,.396),(.49,.21)), ('moss',(.034,.149,.142),(.55,.29)),
+        ('ochre',(.572,.25,.041),(.45,.19)), ('flare',(.61,.093,.028),(.43,.18)),
         ('nickel',(.24,.336,.36),(.34,.72))]:
-        material(name, 'Salt', pigment=rgb, finish=(*finish,0))
+        material(name, 'Salt', {'sheet':'Platework','fouling':'Encrust'}, pigment=rgb, finish=(*finish,-1))
     for name, rgb in [('portlight',(2.83,.99,.23)), ('glass',(.079,.219,.294))]:
         material(name, 'Watch', {'quarters':'Quarters'}, lamp=rgb)
     material('station', 'Station', {'enamel':'Station'})
@@ -98,7 +148,8 @@ def port():
 
 
 if __name__ == '__main__':
-    for image in ('Petrel','Daybreak','Condensate','Transfers','Quarters','Station','AirPost'):
+    # Platework.xml has its own anisotropic profile for grazing views along the hull.
+    for image in ('Petrel','Daybreak','Condensate','Transfers','Quarters','Station','AirPost','Sprig'):
         base=ASSETS/f'Surface/{image}'
         settings=ET.parse(ASSETS/'Surface/Alloy.xml').getroot()
         colour=image in ('Transfers','AirPost')
@@ -115,8 +166,13 @@ if __name__ == '__main__':
     meta(materials)
     prefab('Sky', ['Sky'])
     prefab('Kestrel', re.findall(r'"(\w+)"', (ROOT/'scripts/kestrel.lua').read_text()))
-    for module,name in [('breakwater','Haven0'),('breakwater','Haven1'),('atoll','Aerostat'),('catalog','Relay')]:
+    for module, names in [
+        ('breakwater', ('Haven0','Haven1','Gantry','CityLine')),
+        ('catalog', ('Relay','Halo','Rail','Spire4','Spire5','Spire6')),
+        ('atoll', ('Aerostat',))
+    ]:
         catalog = (ROOT/f'scripts/{module}.lua').read_text(encoding='utf8')
-        line = next(line for line in catalog.splitlines() if line.strip().startswith(name+'='))
-        prefab(name, re.findall(r"'(\w+)'", line))
+        for name in names:
+            row = re.search(rf'\b{name}=\{{([^}}]+)\}}', catalog)
+            prefab(name, re.findall(r"'(\w+)'", row[1]))
     meta(prefabs)

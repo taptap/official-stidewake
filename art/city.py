@@ -1,10 +1,72 @@
 from shipyard import *
 import shipyard as kit
+from occlusion import bake_structure
 def start():
     global B,T,S,m
     begin();B,T,S,m=kit.B,kit.T,kit.S,kit.m
+
+def ruin(idx):
+    # Buildings without a separate Shell mesh: split maisonettes, a gutted
+    # exchange, and the stair-stepped remains of a seaside hotel.
+    floors={4:22,5:19,6:18}[idx]
+    rng=random.Random(idx*373)
+    erosion.caisson(m,cham(0,-18,0,24,19,2),9,idx*129,ruin=True)
+    slab(-2,0,1,6,floors*3.9+4,8,1,'iron')
+    for side in (-1,1):
+        n=floors-({4:6,5:2,6:4}[idx] if side>0 else 0)
+        x=side*6.1
+        for j in range(2,n):
+            y=j*3.9
+            width=12.2-max(0,j-10)*(.21 if idx==4 else .05)
+            if idx==6:width-=max(0,j-8)*.71
+            inset=(j>n-5 and idx==5) or (side>0 and 6<=j<9) or j==n-1
+            slab(x,y,0,width+.56,.61,20.6,1.46,'breakstone' if j%4==2 else 'iron')
+            if not inset:slab(x,y+.56,0,width,3.41,19.8,1.33,'glaze')
+            for f in (-1,1):
+                z=f*9.84
+                if not inset and j%4==2:B(x,y+2,z,width*.71,.93,.51,'tar')
+                if inset:
+                    T((x-4,y,z),(x+3,y+3.9,z),.177,'rust')
+                    B(x+4,y,z,.46,3.9,.56,'ash')
+                    if j%2==0:line((x+3,y,z),(x-2,y-2,z*1.22),.112,'tar',3,5)
+                elif rng.random()<.36:
+                    B(x,y+.32,f*10.51,width*.85,2.63,1.93,'ash')
+                    B(x,y+1.26,f*11.5,width*.74,1.18,.13,'tar')
+                    if rng.random()<.27:B(x-1,y+1.4,f*11.59,2.61,.84,.07,'portlight')
+            if idx==6 and j%3==0:
+                slab(x,y-.43,0,width+3.6,.61,23.8,4,'ash')
+        slab(x,n*3.9-.37,0,10.75,.57,20.4,1.19,'iron')
+        for f in (-1,1):
+            for k in (0,1):
+                X=x+side*(2.18+k*1.41)
+                B(X,3,f*10.19,.47,n*3.9-1,.84,'iron' if k else 'ash')
+            X=x+side*5.83
+            B(X,7,6.9*f,.64,n*3.9-7,.94,'iron')
+            for j in range(1,n-2,2):
+                a=6.9*f*(-1 if j%4==1 else 1)
+                T((X,3.9*j,a),(X,3.9*(j+2),-a),.369,'ash',5)
+            if idx==4:
+                T((X,3.9*n,f*6),(X-side*6,3.9*n+19,f*2),.81,'iron',5,.27)
+                T((X,3.9*n,f*6),(X-side*3,3.9*n+9.5,-f*4),.32,'rust',5)
+        for k in range(12):
+            p=(x+rng.uniform(-4,4),n*3.9,rng.uniform(-8,8))
+            top=add(p,(rng.uniform(-3,3),rng.uniform(3,14),.42))
+            T(p,top,rng.uniform(.13,.58),'iron',5,.13)
+            if k==1:T(top,add(top,(0,.75,0)),.26,'red')
+        if idx==5 and side<0:
+            # The last jib is pinned into the surviving lift core.
+            drum(-2,3.9*n,1,.76,14,'rust',7)
+            T((-9,3.9*n+7,1),(21,3.9*n+10,1),.67,'rust')
+            for X in (-9,21):T((-2,3.9*n+14,1),(X,3.9*n+7+(X+9)*.1,1),.153,'iron')
+            T((21,3.9*n+10,1),(21,3.9*n-16,1),.12,'tar')
+    bake_structure(m)
+
 def tower(idx):
     start()
+    if idx>=4:
+        ruin(idx)
+        save('Spire'+str(idx))
+        return
     w=pick([20,25,30]);d=w*.8; h=rand(54,134);col=pick(['iron','ash','nickel'])
     slab(0,-18,0,w,h+17,d,2.4,'glaze')
     for i in [-1,1]:
@@ -19,10 +81,9 @@ def tower(idx):
         y=j*3.9
         if j%5==0: slab(0,y,0,w+1.7,1,d+1.45,2,col)
         else: slab(0,y,0,w+.32,.26,d+.32,2.5,'iron')
-        if idx<4:
-            for i in [-1,1]:
-                if R.random()<.44:
-                    B(rand(-4,4),y+1.6,i*(d*.5+.1),rand(1,4),.65,.3,pick(['warm','tar','tar']))
+        for i in [-1,1]:
+            if R.random()<.44:
+                B(rand(-4,4),y+1.6,i*(d*.5+.1),rand(1,4),.65,.3,pick(['warm','tar','tar']))
     slab(0,h-2,0,w+.5,2,d+.5,2,'ash')
     for j in range(14):
         x=rand(-w*.37,w*.37);z=rand(-d*.31,d*.31)
@@ -118,6 +179,7 @@ def relay():
         T((i*1.71,16.44,0),(i*1.71,18.67,0),.055,'nickel',6)
         S((i*1.71,18.66,0),(.13,.17,.13),'warm',9,6)
     for i in range(20):T((-.35,5.45+i*.37,-1.29),(.35,5.45+i*.37,-1.29),.042,'nickel',6)
+    erosion.piling(m,0,0,4.85,312)
     save('Relay')
     start()
     slab(0,-.43,0,2.5,1.76,2,.16,'ochre',.11)
@@ -150,15 +212,43 @@ def wind():
     save('Blades')
 def bridge():
     start()
-    slab(0,-10,0,7,31,7,.7,'ash')
-    for i in [-1,1]:T((0,13,0),(0,25,i*5.1),1.35,'iron')
-    B(0,23,0,52,2.2,10,'iron')
+    # Segmented caisson and splayed pier. Retain the 52 m pitch, the 5 m
+    # collision radius at sea level, and the deck elevation for the spillway.
+    erosion.caisson(m,cham(0,-10,0,7.28,7.28,.99),2.2,784)
+    m.ringwall([cham(0,y,0,w,d,.66) for y,w,d in ((2.8,7,7),(6.7,5.8,6.1),(13.9,5.8,6.1),(19.1,8.7,7.6),(21.12,12.3,8))],'breakstone')
+    slab(0,20.58,0,13.6,.83,9,.88,'iron',.13)
+    for y in (3.22,7.36,12.48,16.08,19.83):
+        w=7.18 if y<4 else 6.08 if y<14 else 7.49 if y<18 else 10.6
+        slab(0,y,0,w,.23,max(6.45,min(w,8.01)),.71,'ash',.055)
+    for i in (-1,1):
+        # Granite fenders, wrapped rails and pipes down to the tide mark.
+        for j in (-1,1):
+            X=j*2.18
+            B(X,-1.8,i*3.66,.79,4.13,.47,'tar')
+            for y in (.95,1.73):B(X,y,i*3.7,.83,.148,.53,'rust')
+            drum(i*3.09,3.18,j*1.8,.24,14.26,'rust',9)
+            for y in (4,7.4,11,14):drum(i*3.09,y,j*1.8,.292,.13,'nickel',9)
+        T((0,13,0),(0,25,i*5.1),1.35,'iron')
+        B(0,23.08,i*3.64,52,1.6,2.46,'breakstone')
+        B(0,24.52,i*4.71,52,.58,.72,'ash')
+        for j in range(13):
+            x=-24+j*4
+            B(x,23.19,i*4.93,3.78,1.08,.31,'iron' if j%5 else 'rust')
+            if j in (1,5,6,7,11):
+                B(x,23.66,i*5.16,2.21,.34,.39,'tar')
+                B(x,23.71,i*5.36,1.96,.163,.11,'warm')
+            B(x,22.79,i*2.25,.43,.34,4.5,'iron')
+        for x in (-16,-7,7,16):B(x,21.4,i*3.31,1.6,1.6,1.38,'rust')
+        B(0,25.2,i*1.59,52,.17,.17,'nickel')
+    B(0,23,0,52,2.2,5.34,'iron')
+    B(0,24.63,0,52,.52,9.3,'iron')
     for i in [-1,1]:
         B(0,25,i*4.8,52,.55,.42,'ash')
-        B(0,24,i*5.09,51.8,.12,.1,'warm')
         for j in range(-12,13):
             B(j*2,25,i*4.88,.1,1.69,.11,'nickel')
+        B(0,26.01,i*4.88,52,.073,.088,'rust')
         B(0,26.56,i*4.88,52,.16,.16,'nickel')
+    bake_structure(m)
     save('Rail')
 def rock():
     start()

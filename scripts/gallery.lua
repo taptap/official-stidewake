@@ -14,7 +14,11 @@ local views={
     {"蓝光育儿舱",V(3,-15.8,157.9),V(16,-20.87,178),54,17.8,0,dive=true},
     {"云海与断环",V(-2,2.5,117),V(-16,100,369),59,15.84,0,physical=true},
     {"潮汐发电机",V(-155,7.9,242),V(-132,16,288),47,17.36,0,dynamo=true},
-    {"海上幼林",V(-29,9,11),V(-38,7.3,26),36,17.21,0,seed=true}}
+    {"海上幼林",V(-29,9,11),V(-38,7.3,26),36,17.21,0,seed=true},
+    {"高架暮潮",V(-9,3,147),V(-43,24,244),56,17.51,0},
+    {"末班车站",V(-30,31,166),V(-82,28,222),36,18.31,0},
+    {"断环灯室",V(39,7,403),V(67,14,442),44,17.38,0},
+    {"潮汐环全景",V(-77,73,156),V(-36,79,415),56,17.36,0}}
 ---@param eye Vector3
 ---@param focus Vector3
 local function angles(eye,focus)
@@ -61,7 +65,7 @@ function M.reset()
     W.flatWake=false;W.flatSea=false;W.simpleHull=false;A.dry=false;A.physical(false,false)
     W.eye.farClip=2750;W.dof.enabled=false;A.sunLamp.castShadows=true
     local z=A.zone;z:SetVolumetricFogEnabled(true);z.depthFogEnable=true;z.heightFogEnable=true
-    z:SetSSREnabled(true);z:SetSSGIEnabled(true);z:SetSSAOIntensity(1.6);z:SetBloomUEIntensity(.34)
+    z:SetSSREnabled(true);z:SetSSGIEnabled(true);z:SetSSAOIntensity(1.6);z:SetBloomMultiScaleIntensity(.34)
     C.hide(W);W.boat:SetDeepEnabled(true)
 end
 local function preset(p,i)
@@ -82,7 +86,7 @@ local function draw(p,dt,time)
     A.sunLamp.castShadows=not off.sun
     z:SetVolumetricFogEnabled(not off.mist);z.depthFogEnable=not off.mist;z.heightFogEnable=not off.mist
     z:SetSSREnabled(not off.reflect);z:SetSSGIEnabled(not off.bounce)
-    z:SetSSAOIntensity(off.bounce and 0 or 1.6);z:SetBloomUEIntensity(off.bloom and 0 or .52)
+    z:SetSSAOIntensity(off.bounce and 0 or 1.6);z:SetBloomMultiScaleIntensity(off.bloom and 0 or .52)
     if views[p.index].dynamo then g.chapter=off.power and 2 or 3 end
     if p.actor==nil then
         W.cam.position=p.eye;W.cam:LookAt(p.focus);W.eye.fov=p.fov

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<node id="2">
+    <attribute name="Name" value="Spire4" />
+    <component type="StaticModel" id="3">
+        <attribute name="Model" value="Model;uuid://BUQ90c3qgfN6gFmcDi5oXkFo" />
+        <attribute name="Material" value="Material;uuid://Bd5q4dxo3uJAxlnl3R-kaNqN;uuid://Bxv3kV08v4UFZlnhQjAgaZIa;uuid://DpNqKSJ6Jz8v9WMhNEHZ8PfF;uuid://AgXpke6z0Rx-yO33uDKEGjwz;uuid://EwpTUQ3SnZQ85G2pMrTbxAD9;uuid://D9cimYPS5Yq2LMOA5PPZmtrj;uuid://Cp6_Me5rdU7EnSGv06EBhSEN;uuid://BJprYek1LBBTS3ktoS2pTvzM;uuid://CT6NMaQEds_Afa24hzeb37Cy" />
+        <attribute name="Cast Shadows" value="true" />
+    </component>
+</node>

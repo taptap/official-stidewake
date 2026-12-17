@@ -1,12 +1,14 @@
-// Lettering behind the port's enamelled rescue lightbox.
+// Faded vitreous enamel over the backlight in the salvaged clock.
 shader_type spatial;
 render_mode shading_model_pbr;
 uniform sampler2D enamel : filter_linear_mipmap, repeat_disable;
+uniform float lamp_level=1.;
 void fragment(){
     vec3 plate=texture(enamel,UV).rgb;
-    vec3 shell=vec3(.41,.025,.006)*(.46+.93*plate.b);
-    ALBEDO=mix(shell,vec3(1.,.84,.41),plate.r);
-    EMISSION=shell*.17+vec3(2.06,1.17,.38)*plate.r*plate.r+vec3(.69,.12,.012)*plate.g;
-    ROUGHNESS=.25+.33*plate.b;
-    METALLIC=.32*(1.-plate.r);
+    float halo=smoothstep(.19,.47,length(UV-.5));
+    float stain=.52+.7*plate.b;
+    ALBEDO=mix(vec3(.011,.015,.016),vec3(.63,.483,.28),plate.r)*stain;
+    EMISSION=vec3(1.38,.741,.245)*stain*plate.r*(.63+.81*plate.g-.47*halo)*(.095+.91*lamp_level);
+    ROUGHNESS=.28+.23*plate.b;
+    METALLIC=.18;
 }

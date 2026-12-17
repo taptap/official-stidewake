@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ParticleSystem version="2" useFixedRelativeBoundingBox="true">
+    <FixedRelativeBoundingBox min="-8 -3 -7" max="8 6 7"/>
+    <Emitter emitterName="Rebound">
+        <Required material="Effects/Breakers/Breakers.material" useLocalSpace="true"
+                  emitterLoops="1" maxDrawCount="528" killOnDeactivate="true"/>
+        <Spawn>
+            <Rate type="Constant" constant="0"/>
+            <BurstList><Burst count="528" time="0"/></BurstList>
+        </Spawn>
+        <Modules>
+            <!-- A line along the fender. The shader expands each point at the scene's tide time. -->
+            <Module type="Lifetime"><Lifetime type="Constant" constant="0"/></Module>
+            <Module type="Size"><StartSize type="Constant" constant="0.0001 0.0001 0.0001"/></Module>
+            <Module type="Location_Seeded">
+                <RandomSeedInfo randomSeeds="39527"/>
+                <StartLocation type="Uniform" min="-2.4 0 -0.4" max="2.4 0 0.08"/>
+            </Module>
+            <Module type="ParameterDynamic_Seeded">
+                <RandomSeedInfo randomSeeds="14666"/>
+                <DynamicParam index="0" spawnTimeOnly="true"><ParamValue type="Uniform" min="0" max="1"/></DynamicParam>
+                <DynamicParam index="1" spawnTimeOnly="true"><ParamValue type="Uniform" min="0" max="1"/></DynamicParam>
+                <DynamicParam index="2" spawnTimeOnly="true"><ParamValue type="Uniform" min="0" max="1"/></DynamicParam>
+                <DynamicParam index="3" spawnTimeOnly="true"><ParamValue type="Uniform" min="0" max="1"/></DynamicParam>
+            </Module>
+        </Modules>
+    </Emitter>
+</ParticleSystem>

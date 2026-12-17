@@ -1,0 +1,81 @@
+<?xml version='1.0' encoding='utf-8'?>
+<node id="2">
+    <attribute name="Name" value="Halo" />
+    <component type="StaticModel" id="3">
+        <attribute name="Model" value="Model;uuid://CDeTYSDPd2fc9kcHwVww0Zub" />
+        <attribute name="Material" value="Material;uuid://Bxv3kV08v4UFZlnhQjAgaZIa;uuid://DpNqKSJ6Jz8v9WMhNEHZ8PfF;uuid://EwpTUQ3SnZQ85G2pMrTbxAD9;uuid://BJprYek1LBBTS3ktoS2pTvzM;uuid://D9cimYPS5Yq2LMOA5PPZmtrj;uuid://HaQH8QW2uIbOkubVl_gdkkq2;uuid://AGjCocqb-4t4ofyHGLpyzGMz;uuid://CYtHCZG_5ZUYvW5cLf5-ozCh;uuid://GJSWgejDcaIJehbUcbNlPqQQ;uuid://CT6NMaQEds_Afa24hzeb37Cy;uuid://CiNiGeAsreQLX4VOKmqYtMSm;uuid://Cp6_Me5rdU7EnSGv06EBhSEN;uuid://Bd5q4dxo3uJAxlnl3R-kaNqN;uuid://CTDzKcRG9gEKGhu3u-lIEiuK;uuid://EY-8yUgc465-j_t1KXuyAv55;uuid://C5oNOc4YcTdgSs-sWUKS790h;uuid://FrH-2YqOw48XSTEJZVLyjjKO;uuid://CI_vSexcLecRy9bRyQBhs88J" />
+        <attribute name="Cast Shadows" value="true" />
+    </component>
+    <node id="4">
+        <attribute name="Name" value="WorkLight" />
+        <attribute name="Rotation" value="0.99691733 0 0 0.07845910" />
+        <attribute name="Position" value="-96.5954 -74.1133 -14.3600" />
+        <component type="Light" id="5">
+            <attribute name="Color" value="1 0.466 0.194 1" />
+            <attribute name="Range" value="13" />
+            <attribute name="Brightness Multiplier" value="47" />
+            <attribute name="Specular Intensity" value="0.23" />
+            <attribute name="Volumetric Fog Intensity" value="0.38" />
+        </component>
+    </node>
+    <node id="6">
+        <attribute name="Name" value="WorkLight" />
+        <attribute name="Rotation" value="0.99691733 0 0 0.07845910" />
+        <attribute name="Position" value="-84.7431 -72.2361 -14.3600" />
+        <component type="Light" id="7">
+            <attribute name="Color" value="1 0.466 0.194 1" />
+            <attribute name="Range" value="13" />
+            <attribute name="Brightness Multiplier" value="47" />
+            <attribute name="Specular Intensity" value="0.23" />
+            <attribute name="Volumetric Fog Intensity" value="0.38" />
+        </component>
+    </node>
+    <node id="8">
+        <attribute name="Name" value="SaltAir" />
+        <attribute name="Rotation" value="0.99691733 0 0 0.07845910" />
+        <attribute name="Position" value="-89.5883 -79.9996 -3.0000" />
+        <attribute name="Scale" value="49 14 46" />
+        <component type="LocalFogVolume" id="9">
+            <attribute name="Albedo" value="0.74 0.87 1 1" />
+            <attribute name="Radial Extinction" value="0.0095" />
+            <attribute name="Radial Falloff" value="1.38" />
+            <attribute name="Phase G" value="0.52" />
+        </component>
+    </node>
+    <node id="10">
+        <attribute name="Name" value="WorkLight" />
+        <attribute name="Rotation" value="0.99691733 0 0 0.07845910" />
+        <attribute name="Position" value="102.9177 -42.5135 -14.3600" />
+        <component type="Light" id="11">
+            <attribute name="Color" value="1 0.466 0.194 1" />
+            <attribute name="Range" value="13" />
+            <attribute name="Brightness Multiplier" value="47" />
+            <attribute name="Specular Intensity" value="0.23" />
+            <attribute name="Volumetric Fog Intensity" value="0.38" />
+        </component>
+    </node>
+    <node id="12">
+        <attribute name="Name" value="WorkLight" />
+        <attribute name="Rotation" value="0.99691733 0 0 0.07845910" />
+        <attribute name="Position" value="114.7699 -40.6363 -14.3600" />
+        <component type="Light" id="13">
+            <attribute name="Color" value="1 0.466 0.194 1" />
+            <attribute name="Range" value="13" />
+            <attribute name="Brightness Multiplier" value="47" />
+            <attribute name="Specular Intensity" value="0.23" />
+            <attribute name="Volumetric Fog Intensity" value="0.38" />
+        </component>
+    </node>
+    <node id="14">
+        <attribute name="Name" value="SaltAir" />
+        <attribute name="Rotation" value="0.99691733 0 0 0.07845910" />
+        <attribute name="Position" value="109.9248 -48.3999 -3.0000" />
+        <attribute name="Scale" value="49 14 46" />
+        <component type="LocalFogVolume" id="15">
+            <attribute name="Albedo" value="0.74 0.87 1 1" />
+            <attribute name="Radial Extinction" value="0.0095" />
+            <attribute name="Radial Falloff" value="1.38" />
+            <attribute name="Phase G" value="0.52" />
+        </component>
+    </node>
+</node>

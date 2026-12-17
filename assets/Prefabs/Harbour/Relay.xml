@@ -3,7 +3,7 @@
     <attribute name="Name" value="Relay" />
     <component type="StaticModel" id="3">
         <attribute name="Model" value="Model;uuid://AhzDeXJc7Ds8R3qmaEmUyryZ" />
-        <attribute name="Material" value="Material;uuid://EwpTUQ3SnZQ85G2pMrTbxAD9;uuid://GJSWgejDcaIJehbUcbNlPqQQ;uuid://AGjCocqb-4t4ofyHGLpyzGMz;uuid://Bxv3kV08v4UFZlnhQjAgaZIa;uuid://CYtHCZG_5ZUYvW5cLf5-ozCh;uuid://DNRNmU62B5XzpFUSfv1iQ9Bm;uuid://D9cimYPS5Yq2LMOA5PPZmtrj;uuid://CTDzKcRG9gEKGhu3u-lIEiuK;uuid://HaQH8QW2uIbOkubVl_gdkkq2;uuid://CT6NMaQEds_Afa24hzeb37Cy;uuid://C5oNOc4YcTdgSs-sWUKS790h" />
+        <attribute name="Material" value="Material;uuid://EwpTUQ3SnZQ85G2pMrTbxAD9;uuid://GJSWgejDcaIJehbUcbNlPqQQ;uuid://AGjCocqb-4t4ofyHGLpyzGMz;uuid://Bxv3kV08v4UFZlnhQjAgaZIa;uuid://CYtHCZG_5ZUYvW5cLf5-ozCh;uuid://DNRNmU62B5XzpFUSfv1iQ9Bm;uuid://D9cimYPS5Yq2LMOA5PPZmtrj;uuid://CTDzKcRG9gEKGhu3u-lIEiuK;uuid://HaQH8QW2uIbOkubVl_gdkkq2;uuid://CT6NMaQEds_Afa24hzeb37Cy;uuid://C5oNOc4YcTdgSs-sWUKS790h;uuid://Bd5q4dxo3uJAxlnl3R-kaNqN" />
         <attribute name="Cast Shadows" value="true" />
     </component>
 </node>
