@@ -83,5 +83,12 @@ def skin():
     rough = .5 + 1.15*nd.gaussian_filter(grain, 4.5, mode='wrap') - 3*relief
     save('LinChePores', .5+5*grad(relief, 1), .5-5*grad(relief, 0), rough, np.ones_like(rough))
 
+def falloff():
+    # Match the 16:9 sea lens in atmosphere.lua. Portraits refit it on the cut.
+    y, x = np.indices((90, 160)) + .5
+    radius2 = ((x-80)**2 + (y-45)**2) / (80**2 + 45**2)
+    transmission = (1 + 2*.50**2*radius2)**-2
+    save('Falloff', transmission, transmission, transmission)
+
 if __name__=='__main__':
-    patina();swell();skin()
+    patina();swell();skin();falloff()

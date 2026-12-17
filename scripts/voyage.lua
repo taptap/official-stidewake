@@ -2,14 +2,22 @@ local W=require("archipelago")
 local A=require("atmosphere")
 local Echo=require("echo")
 local V=Vector3
+---@alias TideRadio {clip: string, lead: string, at: number, tail: string}
+---@alias TideScene {clip?: string, duration: number, beats?: number[], epilogue?: number, lines: [integer,string,string,number,number,string,string][]}
 ---@class TideVoyage
 ---@field path? string
 ---@field voice SoundSource
 ---@field music SoundSource
 ---@field engine SoundSource
 ---@field wind SoundSource
+---@field submix SoundSource
 ---@field fx SoundSource
----@field panel? {row: integer, speaker: string, line: string, level: number}
+---@field opening? TideOpening|TideKnock
+---@field tuning? integer
+---@field signalReady? boolean
+---@field cue? TideRadio
+---@field calls (TideRadio|TideScene)[]
+---@field panel? {row: integer, speaker: string, line: string, level: number, fade: number, capturing: boolean}
 ---@field photo? {index: integer}
 local G={}; G.__index=G
 local sin,cos,rad,abs,min,max=math.sin,math.cos,math.rad,math.abs,math.min,math.max
@@ -25,7 +33,7 @@ end
 local dispatch={
     "末班列车没有离站。我们把车厢改成了育儿舱。",
     "风机还有电。那些敲门声，是孩子们在打拍子。",
-    "白礁医院，七十二名新生儿。氧气还剩一小时。",
+    "白礁医院，七十二名新生儿。氧气只剩一小时。",
     "中继接通。只够再做一次大功率传输。",
     "航道已公开。海面上的每一盏灯，都在向这里靠近。",
     "浮升完成。七十二次心跳，第一次听见海风。"}
@@ -57,12 +65,20 @@ function G:alert(msg,duration)
     self.msg=msg;self.msgTime=duration or 3.4
 end
 function G:radio(i)
+    self.cue=nil
     play(self.voice,"rx"..(i+5),.94)
     self.rx=dispatch[i];self.rxTime=6.7
+end
+---@param cue TideRadio
+function G:receive(cue)
+    play(self.voice,cue.clip,.94)
+    self.cue=cue
+    self.rx,self.rxTime=cue.lead,self.voice.sound.length
 end
 function G:reset()
     self.chapter,self.track,self.seed,self.lastTalk=0,0,0,0
     self.pulse,self.window,self.panel=0,false,nil
+    self.cue=nil
     self.archive=0;self.resetTime=0
     self.x,self.z,self.yaw,self.speed,self.bank=0,0,0,0,0
     self.charge,self.water,self.hull,self.parts=100,100,100,0
@@ -73,6 +89,7 @@ end
 ---@return TideVoyage
 function G.new(dir)
     local self=setmetatable({path=dir and dir.."/voyage.json",mode="film",movie=0,fade=0,hide=false},G)
+    self.calls=require("signals")
     self.music,self.engine,self.wind,self.voice,self.fx=src(),src(),src(),src(),src()
     self.submix=src();play(self.submix,"Undertow",0,true);W.submix=self.submix
     self:reset()
@@ -83,6 +100,7 @@ function G:start(playFilm)
     require("cast").hide(W)
     self:reset()
     self.voice:Stop();self.hide=false
+    self.music.attenuation=1
     if playFilm then
         self.movie=0;self.mode="film";self.cut=0
         play(self.music,"Overture",.87,false)
@@ -98,7 +116,11 @@ function G:start(playFilm)
         self:guide()
         if self.chapter==6 and self.seed==0 then self.mode="seed" end
         if self.track==1 and (self.chapter==4 or self.chapter==5) then self.zoom=26 end
+        return loaded
     end
+end
+function G:embark()
+    if not self:start(false) then Echo.choose(self) end
 end
 function G:guide()
     self.count=0
@@ -169,6 +191,18 @@ function G:advance(dt,k)
     if (k.restart or self.resetTime>=2) and self.ending>0 then
         self:reset();self:guide();self:save();self:start(false);self:alert("已开始新航程");return
     end
+    self.msgTime=max(0,self.msgTime-dt);self.rxTime=max(0,self.rxTime-dt)
+    if self.cue then
+        -- The radio can finish and release its clip while the chart pauses navigation.
+        local clip=self.voice.sound
+        if not clip or self.rxTime==0 or (audio.playing and not self.voice.playing) then
+            self.rxTime,self.cue=0,nil
+        else
+            local t=audio.playing and self.voice.timePosition or clip.length-self.rxTime
+            self.rxTime=max(0,clip.length-t)
+            if t>=self.cue.at then self.rx=self.cue.tail end
+        end
+    end
     if k.dive then
         for i,b in ipairs(W.sites) do
             if self:distance(b)<38 then
@@ -182,7 +216,6 @@ function G:advance(dt,k)
     end
     local s=self.speed
     self.clock=self.clock+dt;self.autosave=self.autosave+dt
-    self.msgTime=max(0,self.msgTime-dt);self.rxTime=max(0,self.rxTime-dt)
     self.hit=max(0,self.hit-dt);self.cool=max(0,self.cool-dt)
     if self.ping>=0 then self.ping=self.ping+dt*66;if self.ping>305 then self.ping=-5 end end
     if k.scan and self.cool==0 then
@@ -289,15 +322,22 @@ function G:pilot(dt,k)
     end
 end
 function G:step(dt,k)
-    if k.hide then self.hide=not self.hide end
+    -- Dialogue carries its own score. Keep the navigation loop running under it
+    -- so skipping a call or leaving the radio never restarts the music.
+    local film=self.mode=="film"
+    local target=self.mode=="dialogue" and 0 or (not film and self.voice.playing and .29 or 1)
+    local mix=self.music.attenuation
+    mix=target+(mix-target)*math.exp(-dt*(target<mix and 14 or 3))
+    self.music.attenuation=abs(mix-target)<.001 and target or mix
+    local bed=self.opening and 0 or film and .24 or .23+.77*mix
+    self.engine.attenuation=bed;self.wind.attenuation=bed;self.submix.attenuation=bed
+    if k.hide and not self.tuning and not self.opening then self.hide=not self.hide end
     if self.mode=="photo" then require("gallery").frame(self,dt,k);return end
     if self.mode=="play" and k.photo then require("gallery").enter(self);return end
     if Echo.frame(self,dt,k) then return end
     if self.mode=="film" then
         if k.skip or self.movie>=40 then
-            local natural=self.movie>=40
             self:start(false)
-            if natural and self.chapter==0 then Echo.choose(self);return end
         else
             self.movie=self.movie+dt;require("director")(self);W.tick(dt,self);return
         end
@@ -318,7 +358,11 @@ function G:step(dt,k)
         if k.pick or k.third then
             self.track=0;self.target=k.pick or 3;self:guide();self.mode="play"
         end
-    else self:advance(dt,k) end
+    else
+        self:advance(dt,k)
+        -- Switch the lens with the prompt, without reusing the docking key as an answer.
+        if self.mode~="play" and Echo.frame(self,0,{}) then return end
+    end
     if self.mode=="dive" then self:pilot(dt,{});W.tick(dt,self);return end
     if self.mode=="map" then self.engine.gain=.02;return end
     if self.mode=="ending" then

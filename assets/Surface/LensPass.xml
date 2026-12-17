@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<renderpath>
+    <command type="quad" tag="Lens falloff" vs="ScreenSpace/CopyTexture" ps="ScreenSpace/CopyTexture" blend="multiply" output="viewport" disableDepthStencilRT="true" enabled="false">
+        <texture unit="diffuse" name="Surface/Falloff.png" />
+    </command>
+</renderpath>

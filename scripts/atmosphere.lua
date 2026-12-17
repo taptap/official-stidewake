@@ -23,6 +23,14 @@ Atmos.wet = 0.0
 Atmos.state = {}
 
 local zone, zoneNode, celestial, celestialNode, flashLight, flashNode
+---@type Texture2D, Texture
+local surfaceVignette, diveVignette
+local seaLens, portraitLens = .50, .67
+local lensStrength = seaLens
+local lensWidth, lensHeight = 0, 0
+local lensWeight = 16^2 / (16^2 + 9^2)
+local hdrLens, lensActive = false, false
+local lensAbove
 local skyMaterial, wetMaterial, wetHandle = nil, nil, 0
 local skyCapture
 local rainNode, rainInstance, rainMaterial
@@ -37,6 +45,10 @@ local clock = 0.0
 local ZEN_DAY, HOR_DAY = Color(.007,.089,.256), Color(.265,.564,.753)
 local ZEN_SET, HOR_SET = Color(.023,.054,.186), Color(.94,.358,.116)
 local ZEN_NIGHT, HOR_NIGHT = Color(0.012, 0.036, 0.102), Color(0.041, 0.18, 0.26)
+
+local function resetLens()
+    lensWidth, lensHeight, lensWeight = 0, 0, -1.0
+end
 
 local function createZone(scene)
     -- Baseline from the Daytime light group: it carries the ambient SH, which has no
@@ -65,6 +77,9 @@ local function createZone(scene)
     -- cannot capture, where it is swapped per time of day instead).
     zone.envSpecTexture = cache:GetResource("TextureCube", "Cube/Day/DaySpecularHDR.dds")
     skyCapture = zoneNode:CreateComponent("SkyLightCapture")
+    -- Publish a complete sky at a time. A sliced capture can outlive a shot cut.
+    skyCapture.timeSliced = false
+    skyCapture.minCaptureInterval = .10
     zone.envCubeAngle = 0
     zone.envCubeFollowAngle = 0     -- the preset adds its own rotation on top of envCubeAngle
     zone.envTextureDiffIntensity = 0.3
@@ -103,8 +118,11 @@ local function createZone(scene)
     zone:SetBloomMode(BLOOM_MODE_MULTISCALE)
     zone:SetBloomMultiScaleIntensity(0.34)
     zone:SetBloomMultiScaleThreshold(1.2)
-    zone:SetVignetteEnabled(true)
-    zone:SetVignetteIntensity(.24)
+    diveVignette = zone:GetVignetteTexture()
+    surfaceVignette = cache:GetResource("Texture2D", "Surface/Falloff.png")
+    -- A texture-quality change or device reset can reload the packaged plate.
+    SubscribeToEvent(surfaceVignette, "ReloadFinished", resetLens)
+    SubscribeToEvent("DeviceReset", resetLens)
     zone:SetMotionBlurEnabled(true)
     zone:SetMotionBlurAmount(0.18)
 
@@ -116,6 +134,80 @@ local function createZone(scene)
         print("[Tidewake] Wetness.shader failed to load")
         wetMaterial = nil
     end
+end
+
+-- The packaged plate is the 16:9 sea lens. Fit the cos^4 curve to the
+-- physical diagonal on a lens or aspect change, not on every frame.
+local function fitLens(width, height)
+    if width == lensWidth and height == lensHeight then return end
+    lensWidth, lensHeight = width, height
+    if width <= 0 or height <= 0 then return end
+    local weight = width^2 / (width^2 + height^2)
+    if math.abs(weight - lensWeight) < 1/512 then return end
+    local slope = 2*lensStrength^2
+    local image = Image()
+    local w, h = surfaceVignette.width, surfaceVignette.height
+    image:SetSize(w, h, 3)
+    for y = 0, h-1 do
+        local dy = ((2*y+1)/h-1)^2 * (1-weight)
+        for x = 0, w-1 do
+            local r2 = ((2*x+1)/w-1)^2 * weight + dy
+            local gain = (1 + slope*r2)^-2
+            image:SetPixelInt(x, y, math.floor(255*gain+.5) * 0x010101)
+        end
+    end
+    if surfaceVignette:SetData(image) then lensWeight = weight end
+end
+
+-- The portrait stage can open or close after the world's last tick on a cut.
+function Atmos.SetPortraitLens(enabled)
+    local strength = enabled and portraitLens or seaLens
+    if lensStrength == strength then return end
+    lensStrength = strength
+    resetLens()
+    fitLens(graphics.width, graphics.height)
+end
+
+-- Apply the same multiplier to both HDR inputs before the bloom combine.
+---@param viewport Viewport
+function Atmos.ConfigureLens(viewport)
+    hdrLens, lensActive, lensAbove = false, false, nil
+    if GetPlatform() ~= "Windows" or graphics:GetApiName() ~= "D3D11"
+        or not renderer:GetHDRRendering() then return end
+    local path = viewport:GetRenderPath()
+    local deferred = false
+    for i = 0, path:GetNumCommands()-1 do
+        local cmd = path:GetCommand(i)
+        if cmd.pass == "deferred" and cmd.enabled then deferred = true end
+        if deferred and cmd.enabled and cmd.tag == "BloomHDRMultiScale" and cmd.metadata == "combine"
+            and cmd:GetTextureName(TU_DIFFUSE) == "viewport"
+            and cmd:GetTextureName(TU_NORMAL) == "BloomMultiScaleDown2" then
+            local xml = cache:GetResource("XMLFile", "Surface/LensPass.xml")
+            local pass = RenderPathCommand()
+            pass:Load(xml:GetRoot():GetChild("command"))
+            local copy = path:Clone()
+            copy:InsertCommand(i, pass)
+            pass:SetOutputName(0, "BloomMultiScaleDown2")
+            copy:InsertCommand(i, pass)
+            viewport:SetRenderPath(copy)
+            hdrLens = true
+            return
+        end
+    end
+end
+
+local function updateLens(above)
+    if above then fitLens(graphics.width, graphics.height) end
+    local hdr = above and hdrLens and renderer:GetMaterialQuality() >= QUALITY_HIGH
+        and renderer:GetTextureQuality() >= QUALITY_HIGH
+        and renderer:GetHDRRendering() and zone:GetBloomMode() == BLOOM_MODE_MULTISCALE
+    if lensAbove == above and hdr == lensActive then return end
+    if hdrLens then renderer:GetViewport(0):GetRenderPath():SetEnabled("Lens falloff", hdr) end
+    lensActive, lensAbove = hdr, above
+    -- Mobile, Web and lower quality profiles use the existing final combine.
+    zone:SetVignetteEnabled(not hdr)
+    zone:SetVignetteTexture(above and surfaceVignette or diveVignette)
+    zone:SetVignetteIntensity(above and 1 or .24)
 end
 
 local function createLights(scene)
@@ -233,6 +325,7 @@ end
 
 --- Advance time and weather and apply everything to the scene.
 function Atmos.Update(dt, camPos)
+    updateLens(camPos.y >= 0)
     clock = clock + dt
     if Atmos.timeRunning then
         Atmos.tod = (Atmos.tod + dt * 24.0 / Atmos.dayLength) % 24.0

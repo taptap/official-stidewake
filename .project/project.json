@@ -5,9 +5,9 @@
     "id": "fangyu"
   },
   "entry": "main.lua",
-  "version": "1.0.1",
+  "version": "1.0.6",
   "taptap_publish": {
-    "title": "",
+    "title": "九号台",
     "description": "",
     "category": "",
     "screen_orientation": "landscape",
@@ -20,5 +20,5 @@
     "screenshots": [],
     "promotional_image": ""
   },
-  "name": "tidewake"
+  "name": "九号台"
 }

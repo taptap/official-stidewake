@@ -245,7 +245,9 @@ function W.create()
     W.dof=W.cam:CreateComponent("DepthOfField")
     W.dof.quality=DOF_QUALITY_HIGH;W.dof.maxBlur=3.4
     W.dof.bokehBrightness=.28;W.dof.farBlurScale=.48;W.dof.enabled=false
-    renderer:SetViewport(0,Viewport:new(scene,W.eye))
+    local viewport=Viewport:new(scene,W.eye)
+    A.ConfigureLens(viewport)
+    renderer:SetViewport(0,viewport)
     require("cast").create(W)
 end
 function W.tick(dt,g)

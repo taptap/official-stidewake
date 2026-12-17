@@ -3,6 +3,7 @@ local A=require("atmosphere")
 local E=require("echo")
 local T=require("touch")
 local U={}
+---@type NVGContextWrapper|nil, integer, integer, integer
 local c,bold,body,mono
 local function color(r,g,b,a) return nvgRGBA(r,g,b,math.floor(math.max(0,math.min(a or 255,255)))) end
 local bright=color(249,245,226);local sea=color(103,242,232);local gold=color(255,149,59);local gray=color(157,191,195)
@@ -28,6 +29,13 @@ end
 local function gradient(x,y,w,h,k,l)
     nvgBeginPath(c);nvgRect(c,x,y,w,h);nvgFillPaint(c,nvgLinearGradient(c,x,y,x,y+h,color(2,9,16,k),color(2,9,16,l)));nvgFill(c)
 end
+local function backing(x,y,w,h,feather,alpha)
+    local vg=c --[[@as NVGContextWrapper]]
+    local pad=feather*.5+1
+    nvgBeginPath(vg);nvgRect(vg,x-pad,y-pad,w+2*pad,h+2*pad)
+    nvgFillPaint(vg,nvgBoxGradient(vg,x,y,w,h,h*.45,feather,color(2,9,16,alpha),color(2,9,16,0)))
+    nvgFill(vg)
+end
 local function emblem(x,y,s,col)
     for j=-1,1,2 do
         line(x,y+s*.77,x+s*j,y-s*.62,col,s*.14)
@@ -43,6 +51,7 @@ function U.init()
     return c
 end
 function U.close() if c then nvgDelete(c);c=nil end end
+---@type number, number, number, number
 local leftSide,rightSide,bottom,top
 local function button(key,label,x,y,w,accent,h)
     h=h or 68
@@ -100,6 +109,24 @@ local function menu(g,w,h)
     end
     txt(body,18,x,y+211,photo and "拖动环视   /   双指变焦   /   轻触画面恢复界面" or "拖回起点消耗 1 个零件   /   隐藏界面后轻触恢复",gray,mid)
 end
+local function notice(g,x,y,hint)
+    local msg=hint or (g.msgTime>0 and g.msg)
+    local extra
+    if g.rxTime>0 then
+        if g.cue then extra=msg;msg=g.rx
+        elseif not hint then msg=g.rx end
+    end
+    if not msg then return end
+    -- Keep the subtitle in place and grow toward the centre of the screen.
+    local width,height,size=506,44,16
+    if T.active then width,height,size=548,48,20 end
+    local offset=extra and size+8 or 0
+    local start=y-height/2-(T.active and 0 or offset)
+    rect(x-width/2,start,width,height+offset,ink)
+    rect(x-width/2,start,T.active and 4 or 3,height+offset,gold)
+    txt(body,size,x,y,msg,bright,mid)
+    if extra then txt(body,size-1,x,y+(T.active and offset or -offset),extra,sea,mid) end
+end
 local function sailing(g,w,h,mission)
     local x,r,b=w/2,rightSide,bottom
     local action,canDive,hint
@@ -135,11 +162,7 @@ local function sailing(g,w,h,mission)
         txt(body,19,a-66,b-42,({"船体","淡水","电量"})[i],bright)
         rect(a-18,b-45,78,6,edge);rect(a-18,b-45,math.max(0,v)*.78,6,v<24 and gold or sea)
     end
-    local msg=hint or (g.rxTime>0 and g.rx or g.msgTime>0 and g.msg)
-    if msg then
-        rect(x-274,top+91,548,48,ink);rect(x-274,top+91,4,48,gold)
-        txt(body,20,x,top+115,msg,bright,mid)
-    end
+    notice(g,x,top+115,hint)
 end
 local function movie(g,w,h)
     local t=g.movie;local bar=math.max(38,(h-w/2.39)/2)
@@ -148,8 +171,8 @@ local function movie(g,w,h)
         rect(0,0,w,h,color(0,8,12,116))
         local x,y=w/2,h*.46
         emblem(x,y-89,21,gold)
-        txt(bold,60,x,y,"潮 痕 仍 在",bright,mid)
-        txt(mono,22,x,y+64,"T  I  D  E  W  A  K  E",bright,mid)
+        txt(bold,60,x,y,"九 号 台",bright,mid)
+        txt(mono,22,x,y+64,"S T A T I O N   9",bright,mid)
         line(x-32,y+105,x+32,y+105,gold,2)
     elseif g.cut and t%6>.4 and t%6<5.55 then
         txt(body,18,w/2,h-bar*.54,g.sub,bright,mid)
@@ -270,19 +293,31 @@ local function dive(g,w,h)
     txt(body,15,x,h-42,"W S  前后     A D  转向     C  下潜     空格  上浮     右键  环视     L  探照灯     F  收回",sea,mid)
 end
 local function hud(g,w,h)
-    gradient(0,0,w,135,174,0);gradient(0,h-165,w,165,0,205)
     local x=w*.5
     local mission=E.target(g)
     local goal=mission or g.goal
+    local task=mission and ({"去听音浮标回敲","启动潮汐发电机","拖带黄色救生艇","穿过两盏蓝灯之间","送乔岚回橙帆浮港"})[g.chapter] or "前往"..goal.name
+    local destination=task.."    "..math.floor(g:distance(goal)).." m"
+    -- Leave the horizon and wake clear between the instruments.
+    backing(x-203,top-30,406,82,106,95)
     if T.active then
+        backing(leftSide-42,top-35,336,146,145,109)
+        backing(rightSide-256,top+149,280,66,105,125)
+        backing(leftSide+45,bottom-321,174,60,108,138)
+        backing(x-232,bottom-95,464,100,110,131)
         emblem(leftSide+49,top+51,18,gold)
         txt(bold,26,leftSide+82,top+48,mission and E.title(g) or g.ending>0 and "自由航行" or "海面以下  ·  "..g.count.." / 3",bright)
-        txt(bold,20,leftSide+33,top+94,not mission and g.ending>0 and "救援完成" or "前往"..goal.name.."    "..math.floor(g:distance(goal)).." m",sea)
+        txt(bold,20,leftSide+33,top+94,not mission and g.ending>0 and "救援完成" or destination,sea)
     else
+        backing(-42,-42,270,197,148,125)
+        backing(w-161,-28,202,110,116,102)
+        backing(-33,h-108,250,130,120,127)
+        backing(w-249,h-121,280,148,112,131)
+        backing(x-280,h-43,560,24,34,86)
         emblem(43,47,15,gold)
         txt(bold,21,70,42,mission and E.title(g) or g.ending>0 and "余潮  /  自由航行" or "海面以下",bright)
         txt(mono,13,70,68,mission and "73   /   AFTER THE TIDE" or "09    /    PETREL     +     0"..g.count.." / 03",sea)
-        txt(body,14,29,102,not mission and g.ending>0 and "救援完成  /  长按 N 两秒重开" or "前往"..goal.name.."    "..math.floor(g:distance(goal)).." m",bright)
+        txt(body,14,29,102,not mission and g.ending>0 and "救援完成  /  长按 N 两秒重开" or destination,bright)
         txt(body,13,29,129,mission and "J   切回主线     K   重听对话" or (g.seed>0 and "J   回看尾声" or "J   第七十三声")..(g.lastTalk>0 and "      K   重听对话" or ""),gold)
     end
     local angle=math.deg(math.atan(goal.x-g.x,goal.z-g.z))
@@ -333,36 +368,62 @@ local function hud(g,w,h)
     for i,b in ipairs(W.sites) do if g:distance(b)<32 then near=math.abs(g.speed)>9 and "空格   制动接入" or "E  接入   /   F  下潜" end end
     for _,b in ipairs(W.loot) do if b.node.enabled and g:distance(b)<19 then near="E   打捞物资" end end
     for _,b in ipairs(W.towns) do if g:distance(b)<42 then near="E   修复、补给与改装" end end
-    if mission and g:distance(mission)<mission.radius then
+    if mission and g:distance(mission)<=mission.radius then
         near=math.abs(g.speed)>8 and "空格   制动靠泊" or ({"E   回应敲击","E   恢复供电","E   接上拖缆","穿过两盏蓝灯之间","E   送乔岚上岸"})[g.chapter]
         if g.chapter==4 then near="穿过两盏蓝灯之间" end
     end
     if near then rect(x-118,h*.63,236,37,ink);txt(bold,16,x,h*.63+18,near,sea,mid) end
-    if g.rxTime>0 or g.msgTime>0 then
-        local s=g.rxTime>0 and g.rx or g.msg
-        rect(x-253,h-113,506,44,ink);rect(x-253,h-113,3,44,gold)
-        txt(body,16,x,h-91,s,bright,mid)
+    notice(g,x,h-91)
+    local keys="WASD  驾驶     Shift  加速     空格  制动     Q  扫描     E  交互     Tab  切换     M  航图     F1  摄影"
+    local vg=c --[[@as NVGContextWrapper]]
+    nvgFontBlur(vg,1.5);txt(body,13,x,h-30,keys,black,mid)
+    nvgFontBlur(vg,0);txt(body,13,x,h-31,keys,bright,mid)
+end
+local function rhythm(x,y,heard,answered)
+    for i,v in ipairs({-84,-27,54}) do
+        rect(x+v-(i==3 and 44 or 15),y,i==3 and 88 or 30,7,i<=answered and gold or i<=heard and sea or gray)
     end
-    txt(body,13,x,h-31,"WASD  驾驶     Shift  加速     空格  制动     Q  扫描     E  交互     Tab  切换     M  航图     F1  摄影",bright,mid)
 end
 local function story(g,w,h)
     local x=w*.5
     if g.mode=="dialogue" then
+        if g.opening or g.tuning then
+            if not (g.opening and g.opening.live and g.opening.started) then rect(0,0,w,h,black) end
+            if not g.opening or not g.opening:draw(c,w,h) then
+                local y=h*.5
+                emblem(x,y-55,24,sea)
+                line(x-98,y-55,x-46,y-55,edge);line(x+46,y-55,x+98,y-55,edge)
+                local listen=g.opening and not g.opening.live and g.opening.listen and g.opening.image
+                txt(bold,23,x,y+5,listen and "点击接听九号台" or "正在接入九号台",bright,mid)
+                rhythm(x,y+53,listen and 3 or g.tuning and (g.tuning-1)//3 or 0,0)
+            end
+            if not T.active and not g.master then
+                txt(body,15,w-36,41,"空格    跳过",black,right)
+                txt(body,15,w-36,40,"空格    跳过",bright,right)
+            end
+            return
+        end
         local p=g.panel
         if not p then rect(0,0,w,h,black);return end
         local b=math.max(54,(h-w/2.33)/2)
         rect(0,0,w,b,black);rect(0,h-b,w,b,black)
-        txt(mono,14,38,b*.5,"73    /    "..string.format("%02d",math.min(3,g.episode)).."       +       CH 09",gold)
+        local call=g.calls[g.episode]
+        if call.epilogue then
+            txt(bold,16,38,b*.5,"搜救名单     /     073     乔岚",gold)
+        else
+            txt(mono,14,38,b*.5,"73    /    "..string.format("%02d",math.min(3,g.episode)).."       +       CH 09",gold)
+        end
         if not g.master and not T.active then txt(body,13,w-34,b*.5,"空格    跳过",gray,right) end
         local z=h-b*.5
         txt(bold,16,38,z,p.speaker,sea)
         for i=1,9 do local d=3+p.level*(6+5*math.sin(g.lineTime*17+i*2));rect(209+i*4,z-d,1.94,2*d,sea) end
-        txt(body,18,x,z,p.line,bright,mid)
+        if p.row==0 then rhythm(x,z-3,g.echoIndex,0)
+        else txt(body,call.clip and 22 or 18,x,z,p.line,bright,mid) end
         if p.fade>0 then rect(0,0,w,h,color(0,0,0,255*p.fade)) end
     elseif g.mode=="seed" then
         gradient(0,0,w,h,48,252)
         txt(mono,16,x,h*.48,"73      /      HOME PORT",gold,mid)
-        txt(bold,32,x,h*.55,"最后一捧土，种在哪里？",bright,mid)
+        txt(bold,32,x,h*.55,"乔岚带回的种子，种在哪里？",bright,mid)
         for j=1,2 do
             local u=x+(j-1.5)*345
             if T.active then T.region(j==1 and "one" or "two",u,h*.67+37,316,74) end
@@ -377,10 +438,7 @@ local function story(g,w,h)
         local title=knock and "回敲两短一长" or g.syncCount==2 and "并网完成" or (T.active and "光标进青色区，点锁相    " or "光标进青色区，按 E 锁相    ")..g.syncCount.." / 2"
         txt(bold,23,x,h-141,g.wrong>0 and (knock and "再听一次" or "等指针对准") or title,bright,mid)
         if knock then
-            for i=1,3 do
-                local v=({-84,-27,54})[i]
-                rect(x+v-(i==3 and 44 or 15),h-100,i==3 and 88 or 30,7,i<=#g.answer and gold or i<=g.echoIndex and sea or gray)
-            end
+            rhythm(x,h-100,g.echoIndex,#g.answer)
         else
             rect(x-180,h-106,360,12,ink);rect(x-53,h-106,106,12,sea)
             rect(x-183+g.cursor*360,h-113,6,26,bright)
@@ -428,7 +486,7 @@ function U.draw(g)
         local row=require("gallery").features[p.feature]
         local off=p.disabled[row[1]]
         gradient(0,0,w,134,192,0)
-        txt(mono,14,36,31,string.format("TIDEWAKE   /   LENS    %02d   +   %02d°",p.index,p.fov//1),gold)
+        txt(mono,14,36,31,string.format("STATION 9   /   LENS    %02d   +   %02d°",p.index,p.fov//1),gold)
         txt(bold,23,36,64,p.name,bright)
         txt(body,14,w-36,31,string.format("%02d : %02d     /     ",p.tod//1,(p.tod*60)//1%60)..(p.native and "物理大气" or "海上天穹").."    ·    "..(p.rain>.7 and "雷雨" or p.rain>0 and "微雨" or "晴")..(p.still and "    ·    暂停" or ""),bright,right)
         txt(bold,19,w-36,64,row[2].."     /     "..(p.index~=row[3] and "F3  切至对比" or off and "关" or "开"),off and gold or sea,right)
