@@ -38,8 +38,10 @@ local function light(parent,x,y,z,r,g,b,power,shadow)
     return l
 end
 
-local function role(name,s)
-    local n=C.root:CreateChild(name)
+function stage.actor(index,opening)
+    local name=index==0 and 'TrialSun' or 'TrialIce'
+    local s=index==0 and 1 or -1
+    local n=C.root:CreateChild(opening and name or 'Cast'..index)
     local rig=n:CreateChild('Rig')
     P.LoadHarbour(rig,name,wardrobe[name])
     rig:SetScale(10);rig.position=V(0,-14.55,0)
@@ -60,7 +62,7 @@ local function role(name,s)
             clav=bone('clavicle_'..suffix),eye=bone('eye_'..suffix..(s==1 and '_02' or '')),
             front=bone('hair_front_01_'..suffix),back=bone('hair_back_01_'..suffix)}
         a[sign]=arm
-        if sign==s then
+        if opening and sign==s then
             a.fingers={}
             for i,finger in ipairs({'index','middle','ring','pinky','thumb'}) do
                 local joints={}
@@ -72,20 +74,27 @@ local function role(name,s)
             arm.lower.rotation=Q(39,0,-sign*8)
         end
     end
+    if not opening then
+        a.node=n;a.model=model;a.eyes={[-1]=a[-1].eye,[1]=a[1].eye}
+    end
     return a
+end
+
+function stage.available()
+    if not cache:Exists('Sounds/SeaKnock.wav') then return false end
+    for name,slots in pairs(wardrobe) do
+        if not cache:Exists('Models/'..name..'.mdl') or not cache:Exists('Prefabs/Harbour/'..name..'.xml') then return false end
+        for _,key in ipairs(slots) do
+            if not cache:Exists('Materials/Harbour/'..key..'.xml') then return false end
+        end
+    end
+    return true
 end
 
 ---@param game TideVoyage
 ---@return TideKnock|nil
 function stage.new(game)
-    -- The optional close-ups must not displace the ship's own call on a public install.
-    if not cache:Exists('Sounds/SeaKnock.wav') then return end
-    for name,slots in pairs(wardrobe) do
-        if not cache:Exists('Models/'..name..'.mdl') or not cache:Exists('Prefabs/Harbour/'..name..'.xml') then return end
-        for _,key in ipairs(slots) do
-            if not cache:Exists('Materials/Harbour/'..key..'.xml') then return end
-        end
-    end
+    if not stage.available() then return end
     return setmetatable({game=game,warmup=0,started=false},stage)
 end
 
@@ -100,7 +109,7 @@ function stage:prepare()
     self.captureMode=A.capture.updateMode
     A.capture.updateMode=SKY_CAPTURE_MANUAL
     if A.capture.supported then A.capture:RequestCapture() end
-    ice=role('TrialIce',-1);sun=role('TrialSun',1)
+    ice=stage.actor(1,true);sun=stage.actor(0,true)
     cabin=assert(C.root:GetChild('Cabin'))
     local port=ice.n:CreateChild('Scuttle')
     P.LoadHarbour(port,'DeepPort',wardrobe.DeepPort)

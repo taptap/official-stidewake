@@ -88,8 +88,14 @@ end
 -- The opening only uses the cabin. Load the seated crew before their first cue.
 function C.prepareCrew()
     if C.crew[0] then return end
-    C.crew[0]=createActor(C.root,0,"LinChe","LinCheDetail")
-    C.crew[1]=createActor(C.root,1,"QiaoLan","QiaoLanRain")
+    local Knock=require("knock")
+    if Knock.available() then
+        C.crew[0]=Knock.actor(0,false)
+        C.crew[1]=Knock.actor(1,false)
+    else
+        C.crew[0]=createActor(C.root,0,"LinChe","LinCheDetail")
+        C.crew[1]=createActor(C.root,1,"QiaoLan","QiaoLanRain")
+    end
     portraitLights(C.crew[0])
     C.key=portraitLights(C.crew[1])
     C.root:SetDeepEnabled(false)
@@ -141,6 +147,33 @@ local function ease(t)t=max(0,min(1,t));return t*t*(3-2*t) end
 local function blink(t)
     return ease((t+.089)/.083)*(1-ease((t-.024)/.128))
 end
+local function closeup(a,t,o,look)
+    if a.pony then
+        for i,joint in ipairs(a.pony) do joint.rotation=Q(.44*sin(t*3-i*.2),.34*sin(t*4-i*.2),.52*cos(t*3-i*.2)) end
+    end
+    local m=a.model
+    local jaw,round=o.jaw or 0,o.round or 0
+    jaw=jaw*ease((jaw-.055)/.18)*(.77-.11*round)
+    m:SetMorphWeight('jawOpen',jaw)
+    m:SetMorphWeight('mouthPucker',.63*round)
+    m:SetMorphWeight('mouthFunnel',.41*round)
+    local brow=o.brow or 0
+    m:SetMorphWeight('browInnerUp',max(0,.35*brow))
+    for s,key in pairs({[-1]='Right',[1]='Left'}) do
+        local u=t-s*.0025
+        local lid=max(o.blink or 0,blink((u%3.774-1.01)/1.18),blink((u%6.35-4.56)/1.31))
+        m:SetMorphWeight('eyeBlink'..key,lid)
+        m:SetMorphWeight('eyeWide'..key,(o.lift or 0)*(1-lid))
+        m:SetMorphWeight('browDown'..key,max(0,-.78*brow))
+        m:SetMorphWeight('browOuterUp'..key,.65*(o.lift or 0))
+        m:SetMorphWeight('mouthLowerDown'..key,jaw*.14)
+        m:SetMorphWeight('mouthSmile'..key,max(0,o.smile or 0)*(.6-.09*s)*(1-round))
+        local b=a[s]
+        b.eye.rotation=Q(look.y*8-1.55,-look.x*9+s*1.63,0)
+        b.front.rotation=Q(.72*sin(t*3.85+s),2.35*sin(t*3.5+s),1.45*cos(t*4.2+s))
+        b.back.rotation=Q(1.6*sin(t*2.88),.7*sin(t*2+s),.6*cos(t*3+s))
+    end
+end
 local function perform(a,t,o,look,side)
     if a.lights.enabled~=(not o.soft) then a.lights:SetDeepEnabled(not o.soft) end
     -- Compensate only the portrait rig for the extra exposure above daylight.
@@ -151,6 +184,7 @@ local function perform(a,t,o,look,side)
         for light,gain in pairs(a.lampLevels) do light.brightness=gain*scale end
     end
     a.head.rotation=Q(3.2+.48*sin(1.64*t),-.86*sin(t*1.17),.7*sin(t*1.9))
+    if a.rig then return closeup(a,t,o,look) end
     if a.pony then a.pony.rotation=Q(-6+2.1*sin(t*2.3),3*sin(t*1.8),3.8*cos(t*2.2)) end
     local m=a.model
     local pucker=(o.round or 0)*.78
@@ -215,8 +249,13 @@ function C.shot(W,g,j,t,o)
     local listen=o.listen or 0
     local lean=o.lean or 0
     local talk=o.jaw or 0
-    a.body.position=V(sway,heave,-.17*lean)
-    a.body.rotation=Q(-2*lean+.53*sin(t*1.53),-side*4-.91*sin(t*.742),sway*32+side*lean*1.73)
+    if a.rig then
+        a.rig.position=V(sway,-14.55+heave,-.17*lean)
+        a.chest.rotation=Q(-2*lean+.53*sin(t*1.53),-side*4,side*lean*1.73)
+    else
+        a.body.position=V(sway,heave,-.17*lean)
+        a.body.rotation=Q(-2*lean+.53*sin(t*1.53),-side*4-.91*sin(t*.742),sway*32+side*lean*1.73)
+    end
     a.neck.rotation=Q(-1.7-4*nod+1.04*sin(t*1.96)+.71*talk,-side*(8+gaze*10)+1.51*cos(t*1.82),side*(listen*5+1.52+cos(t*1.416)*1.136))
     local tilt=o.pitch or 0
     a.neck.rotation=a.neck.rotation*Q(tilt,0,0)

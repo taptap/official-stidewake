@@ -289,9 +289,18 @@ function R:echo(g,dt)
     if i>2050 then error("timeout "..g.chapter.." "..g.mode.." "..g.x.." "..g.z) end
     if g.mode=="dialogue" then
         assert(g.episode==1 or g.episode>=5,"radio took the helm")
+        if g.panel and g.episode>=5 then
+            local crew=require("cast").crew
+            local j=g.calls[g.episode].lines[g.panel.row][1]
+            local name=j==0 and "LinChe" or "QiaoLan"
+            if self.closeups then name=j==0 and "TrialSun" or "TrialIce" end
+            assert(crew[j].node.enabled and not crew[1-j].node.enabled)
+            assert(crew[j].model.model==cache:GetResource("Model","Models/"..name..".mdl"))
+        end
         local cue=g.episode~=1 and 1.69 or g.opening and 3.55 or 5.5
         if g.lineTime>cue and not self.flags[g.episode] then
             if g.opening then
+                self.closeups=true
                 local root=require("cast").root
                 assert(not root:GetChild("TrialIce").enabled and root:GetChild("TrialSun").enabled)
                 assert(root:GetChild("Cabin").enabled and W.dof.enabled and not W.boat.enabled)
