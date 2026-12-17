@@ -375,21 +375,41 @@ function R:echo(g,dt)
         return
     end
     local b=assert(e.target(g),"goal lost "..g.chapter)
+    if g.chapter==1 then assert(not g.hailed,"harbour interrupted the signal") end
     if self.ch~=g.chapter then
         self.ch=g.chapter;self.road=nil
         print("TIDE voyage",self.ch,g.x,g.z,g.hull)
         if self.ch>=2 and self.ch<=4 then
             assert(g.mode=="play" and g.cue==g.calls[self.ch] and g.lastTalk==self.ch)
+            assert(g.rx==g.cue.lead and not g.voice.playing)
+            assert(g.rx.who==(self.ch==2 and 1 or 0) and g.cue.tail.who==1)
+            assert(cache:Exists(g.rx.image) and cache:Exists(g.cue.tail.image),"missing radio portrait")
             g:step(.04,{up=true});assert(g.speed>0 and g.mode=="play")
         end
         if self.ch==2 then
             g:step(.04,{dive=true})
             assert(g.msgTime>0 and g.msg:find("潜航器") and g.cue==g.calls[2] and g.rxTime>0,"alert interrupted call")
         elseif self.ch==3 or self.ch==4 then
-            g:step(.01,{story=true});assert(g.track==0 and g.count==1)
-            assert(not g.cue and g.rxTime==0)
+            if self.ch==3 then
+                g:step(.01,{map=true})
+                local left=g.rxTime
+                g:step(.08,{})
+                assert(g.mode=="map" and g.rxTime==left)
+                g:step(.01,{pick=2})
+            else g:step(.01,{story=true}) end
+            assert(g.track==0 and g.count==1 and not g.cue and g.rxTime==0)
             g:step(.01,{story=true});g:start(false)
             assert(g.chapter==self.ch and g.track==1)
+            g:step(.01,{hide=true});assert(g.hide)
+            g:step(.01,{repeatTalk=true})
+            assert(g.mode=="play" and not g.hide and g.rx==g.calls[self.ch].lead and not g.voice.playing)
+        end
+    end
+    if self.ch==2 and not self.radioChecked then
+        local cue=g.calls[2]
+        if g.rxTime<=cue.duration-cue.at then
+            assert(g.cue==cue and g.rx==cue.tail and not g.voice.playing)
+            self:capture("radio");self.radioChecked=true
         end
     end
     if self.ch==4 and g.z<302 and not self.tow then self.tow=true;self:capture("tow") end

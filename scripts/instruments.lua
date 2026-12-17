@@ -5,6 +5,8 @@ local T=require("touch")
 local U={}
 ---@type NVGContextWrapper|nil, integer, integer, integer
 local c,bold,body,mono
+---@type table<string,integer>
+local portraits={}
 local function color(r,g,b,a) return nvgRGBA(r,g,b,math.floor(math.max(0,math.min(a or 255,255)))) end
 local bright=color(249,245,226);local sea=color(103,242,232);local gold=color(255,149,59);local gray=color(157,191,195)
 local ink=color(5,12,17,207);local edge=color(177,227,226,68);local black=color(2,6,9)
@@ -50,7 +52,11 @@ function U.init()
     mono=nvgCreateFont(c,"Tide Dial","Fonts/Anonymous Pro.ttf")
     return c
 end
-function U.close() if c then nvgDelete(c);c=nil end end
+function U.close()
+    if not c then return end
+    for _,image in pairs(portraits) do if image>0 then nvgDeleteImage(c,image) end end
+    portraits={};nvgDelete(c);c=nil
+end
 ---@type number, number, number, number
 local leftSide,rightSide,bottom,top
 local function button(key,label,x,y,w,accent,h)
@@ -98,7 +104,7 @@ local function menu(g,w,h)
     else
         items={{"story",E.target(g) and "切回主线" or g.seed>0 and "回看尾声" or "第七十三声"},{"photo","摄影模式"},
             {"cycle","切换信标"},{"replay","重播序章"},{"hide","隐藏界面"},{"home","长按拖回起点"}}
-        if g.lastTalk>0 then items[#items+1]={"repeatTalk","重听通话"} end
+        if g.lastTalk>0 then items[#items+1]={"repeatTalk","回看通话"} end
         if g.ending>0 then items[#items+1]={"reset","长按重新启航"} end
     end
     rect(0,0,w,h,color(1,10,15,158));rect(x-308,y-257,616,514,ink);rect(x-308,y-257,616,3,sea)
@@ -109,12 +115,57 @@ local function menu(g,w,h)
     end
     txt(body,18,x,y+211,photo and "拖动环视   /   双指变焦   /   轻触画面恢复界面" or "拖回起点消耗 1 个零件   /   隐藏界面后轻触恢复",gray,mid)
 end
+---@param speech TideRadioLine
+local function transmission(g,x,speech)
+    local vg=c --[[@as NVGContextWrapper]]
+    local image=portraits[speech.image]
+    if not image then
+        image=nvgCreateImage(vg,speech.image,0)
+        portraits[speech.image]=image
+    end
+    local lin=speech.who==0
+    local accent=lin and sea or gold
+    -- Keep the face left of the bow and the caption inside the two control banks.
+    local h=T.active and 470 or 530
+    local w=h*.8
+    local left=math.max(leftSide+(T.active and 194 or 142),x-(T.active and 500 or 550))
+    local y=bottom-(T.active and 106 or 20)
+    local a=math.min(1,(g.cue.duration-g.rxTime)/.22,g.rxTime/.22)
+    a=a*a*(3-2*a)
+    nvgSave(vg);nvgGlobalAlpha(vg,a)
+    if image>0 then
+        local py=y-h+18*(1-a)
+        backing(left+w*.23,py+h*.18,w*.58,h*.68,206,145)
+        nvgBeginPath(vg);nvgRect(vg,left,py,w,h)
+        nvgFillPaint(vg,nvgImagePattern(vg,left,py,w,h,0,image,1));nvgFill(vg)
+    end
+    -- The longest line needs 15 full-width glyphs even beside the tablet controls.
+    local edgeX=rightSide-(T.active and 285 or 248)
+    local start=image>0 and math.min(left+w*.8,edgeX-15*25) or x-215
+    local room=edgeX-start
+    nvgTranslate(vg,start,bottom-(T.active and 157 or 102))
+    nvgFontFaceId(vg,bold);nvgFontSize(vg,31)
+    local width=nvgTextBounds(vg,0,0,speech.text)
+    local size=31*math.min(1,room/width)
+    local span=math.min(room,math.max(324,width))
+    backing(-50,-96,span+96,136,110,228)
+    txt(bold,27,0,-61,lin and "林澈" or "乔岚",accent)
+    rect(73,-62,6,3,accent);rect(84,-62,6,3,accent);rect(95,-62,18,3,accent)
+    txt(mono,17,126,-60,"CH 09",gray)
+    nvgBeginPath(vg);nvgRect(vg,0,-36,span,1.5)
+    nvgFillPaint(vg,nvgLinearGradient(vg,0,0,span,0,accent,color(150,213,215,0)));nvgFill(vg)
+    txt(bold,size,0,2,speech.text,black)
+    txt(bold,size,0,0,speech.text,bright)
+    nvgRestore(vg)
+end
 local function notice(g,x,y,hint)
     local msg=hint or (g.msgTime>0 and g.msg)
     local extra
-    if g.rxTime>0 then
-        if g.cue then extra=msg;msg=g.rx
-        elseif not hint then msg=g.rx end
+    if g.rxTime>0 and type(g.rx)=="table" then
+        transmission(g,x,g.rx)
+        y=top+115
+    elseif g.rxTime>0 then
+        extra=msg;msg=g.rx
     end
     if not msg then return end
     -- Keep the subtitle in place and grow toward the centre of the screen.
@@ -246,7 +297,8 @@ local function choice(g,w,h)
     txt(mono,16,x,y-88,"ARK  /  09       +       FINAL UPLINK",gold,mid)
     txt(bold,37,x,y-27,g.mode=="choice" and "只剩一次传输" or (g.ending==1 and "万家灯火" or "第一次呼吸"),bright,mid)
     if g.mode=="choice" then
-        txt(body,18,x,y+35,"七十二个孩子在水下等我们。方舟还能做最后一件事。",bright,mid)
+        txt(body,18,x,y+22,g.rx,bright,mid)
+        txt(body,17,x,y+57,"七十二个孩子在水下等我们。",bright,mid)
         for i=-1,1,2 do
             local a=x+i*183;rect(a-167,y+100,334,96,ink);rect(a-167,y+100,334,2,i<0 and sea or gold)
             if T.active then T.region(i<0 and "one" or "two",a,y+148,334,96) end
@@ -318,7 +370,7 @@ local function hud(g,w,h)
         txt(bold,21,70,42,mission and E.title(g) or g.ending>0 and "余潮  /  自由航行" or "海面以下",bright)
         txt(mono,13,70,68,mission and "73   /   AFTER THE TIDE" or "09    /    PETREL     +     0"..g.count.." / 03",sea)
         txt(body,14,29,102,not mission and g.ending>0 and "救援完成  /  长按 N 两秒重开" or destination,bright)
-        txt(body,13,29,129,mission and "J   切回主线     K   重听对话" or (g.seed>0 and "J   回看尾声" or "J   第七十三声")..(g.lastTalk>0 and "      K   重听对话" or ""),gold)
+        txt(body,13,29,129,mission and "J   切回主线     K   回看对话" or (g.seed>0 and "J   回看尾声" or "J   第七十三声")..(g.lastTalk>0 and "      K   回看对话" or ""),gold)
     end
     local angle=math.deg(math.atan(goal.x-g.x,goal.z-g.z))
     nvgSave(c);nvgTranslate(c,0,top)

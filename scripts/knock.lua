@@ -371,7 +371,7 @@ function stage:draw(vg,w,h)
     local x,y=(w-1280*scale)/2,(h-720*scale)/2
     nvgSave(vg);nvgTranslate(vg,x,y);nvgScale(vg,scale,scale)
     if f<58 then bubbles(vg,640,f) end
-    local line=(f>=40 and f<58 and '听得到不？') or (f>=77 and f<90 and '姐？') or (f>=90 and f<111 and '是你嗦？')
+    local line=(f>=32 and f<58 and '听得到不？') or (f>=73 and f<116 and '姐？是你嗦？')
     nvgBeginPath(vg);nvgRect(vg,0,532,1280,188)
     nvgFillPaint(vg,nvgLinearGradient(vg,0,532,0,720,nvgRGBA(2,8,16,0),nvgRGBA(2,8,16,112)));nvgFill(vg)
     if line then
