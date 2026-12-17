@@ -1,12 +1,10 @@
-"""Original 80 bpm score and narrowband emergency radio. Run radio.ps1 first."""
+"""Original 80 bpm navigation loop and interactive effects."""
 from pathlib import Path
 import subprocess, numpy as np
 from scipy.signal import butter,sosfilt
-from scipy.io import wavfile
 R=22050
 rng=np.random.default_rng(917)
 root=Path(__file__).resolve().parents[1]
-tmp=root/'.cache/look'
 out=root/'assets/Sounds';out.mkdir(exist_ok=True)
 def time(d):return np.arange(round(d*R))/R
 def filt(x,fr,typ='lowpass'):
@@ -23,19 +21,9 @@ def place(dst,t,x,gain=1):
 def bell(hz,decay):
     t=time(decay*5)
     return (sine(hz,t)+.26*sine(hz*2.01,t)+.16*sine(hz*4.03,t))*np.exp(-t/decay)*np.minimum(1,t*220)
-def voices(i):
-    r,x=wavfile.read(tmp/('r%d.wav'%i));assert r==R
-    x=unit(x.astype(float))
-    x=x[:np.where(abs(x)>.012)[0][-1]+1600]
-    t=np.arange(len(x))/R
-    x=filt(np.tanh(x*3.1),[310,3400],'bandpass')*(.9+.1*sine(12,t))
-    x+=noise(t,4100)*.013
-    x[:1500]+=rng.normal(size=1500)*np.linspace(.12,.01,1500)
-    x[-400:]*=np.linspace(1,0,400)
-    x[3100:]+=.14*x[:-3100].copy()
-    place(x,.01,bell(1174,.038),.18)
-    if i>=6:write('rx%d'%i,unit(x)*.89)
-    return unit(x)
+def knock(n):
+    t=time(.36 if n==1 else .97)
+    return (sine(596/n,t)*.61+sine(910/n,t)*.381+sine(1423/n,t)*.156+noise(t,3941)*.12)*np.exp(-t*13/n**1.62)*.76
 def pad(hz,sec):
     t=time(sec)
     env=np.minimum(1,t*1.8)*np.minimum(1,(sec-t)*.66)
@@ -49,36 +37,23 @@ def impact():
 def swash(length):
     t=time(length)
     return (noise(t,490)*.48+noise(t,5200)*.28)*(.5+np.sin(t*.84)*.23+np.sin(t*1.64)*.1)
-vo=[voices(i) for i in range(12)]
-print([round(len(v)/R,1) for v in vo])
-def score(film):
-    sec=40 if film else 72
+def score():
+    sec=72
     t=time(sec);x=np.zeros(len(t))
-    for j in range(6 if film else 12):
+    for j in range(12):
         pos=j*6
         tones=[[38,45,53,60,64],[34,41,50,57,60],[29,36,48,57,64],[36,43,50,55,64],[34,41,50,57,65],[38,45,53,60,64]][j%6]
-        if film:place(x,pos,impact(),.54)
         for i,n in enumerate(tones):
             hz=440*2**((n-69)/12)
             place(x,pos+.087*i,pad(hz,8.25),[.34,.2,.13,.14,.11][i])
-        for k in range(16):
-            n=tones[[2,4,3,4,2,3,1,3][k%8]]
-            if (j>1 and film) or k%4==0:
-                place(x,pos+k*.375,bell(440*2**((n-57)/12),.85),.12 if k%4==0 else .063)
-            if j>2 and film and k%4==0:place(x,pos+k*.375,impact(),.26)
-        if film:
-            y=time(2.8);place(x,pos+3.2,noise(y,2400)*np.exp((y-2.8)*1.8),.13)
+        chime=bell(440*2**((tones[2]-57)/12),.85)
+        for k in range(4):place(x,pos+1.5*k,chime,.12)
     x+=swash(sec)*.12
-    if film:
-        place(x,36,impact(),.78);place(x,36,bell(587.33,1.6),.26)
-        for i in [2,4,5]:
-            y=time(5.8);place(x,i*6,noise(y,150)*np.sin(y*np.pi/5.8)**2,.11)
     x=np.stack([x+np.roll(x,5612)*.28,x+np.roll(x,8341)*.31],axis=1)
-    if film:
-        for j in range(6):place(x,j*6+.48,vo[j][:,None],1.28)
     x*=np.minimum(1,(sec-t)*.73)[:,None]*np.minimum(1,t*13)[:,None]
-    write('Overture' if film else 'Deep',.9*np.tanh(x*1.16))
-score(True);score(False)
+    write('Deep',.9*np.tanh(x*1.16))
+write('Short',knock(1));write('Long',knock(2))
+score()
 t=time(6)
 write('Drive',unit(sine(68,t)+.51*sine(136,t)+.27*sine(272,t)+noise(t,710)*.36)*.84)
 write('Spray',unit(swash(6))*.76)

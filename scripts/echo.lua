@@ -17,6 +17,7 @@ end
 function E.talk(g,id)
     local call=g.calls[id]
     g.lastTalk=id
+    g.hide=false
     if call.lead then
         if g.mode~="play" then
             g.mode="play";g.window=false;g.pulse=0
@@ -24,7 +25,7 @@ function E.talk(g,id)
         end
         g:receive(call);g:save();return
     end
-    g.mode="dialogue";g.episode=id;g.lineTime=0;g.speed=0;g.bank=0;g.hide=false
+    g.mode="dialogue";g.episode=id;g.lineTime=0;g.speed=0;g.bank=0
     g.rxTime=0;g.msgTime=0;g.engine.gain=.017;g.wind.gain=.054
     g.cue=nil;g.ping=-5;g.panel=nil
     if call.beats then
@@ -51,7 +52,7 @@ function E.exit(g)
     g:save()
 end
 function E.choose(g)
-    if g.cue then g.voice:Stop();g.cue=nil;g.rxTime=0 end
+    g.cue,g.rxTime=nil,0
     if g.track==1 then
         g.track=0;g:alert("切换至主航线   /   支线进度已保留")
     elseif g.chapter==0 then

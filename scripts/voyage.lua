@@ -2,7 +2,8 @@ local W=require("archipelago")
 local A=require("atmosphere")
 local Echo=require("echo")
 local V=Vector3
----@alias TideRadio {clip: string, lead: string, at: number, tail: string}
+---@alias TideRadioLine {who: integer, text: string, image: string}
+---@alias TideRadio {duration: number, lead: string|TideRadioLine, at: number, tail: string|TideRadioLine}
 ---@alias TideScene {clip?: string, duration: number, beats?: number[], epilogue?: number, lines: [integer,string,string,number,number,string,string][]}
 ---@class TideVoyage
 ---@field path? string
@@ -16,6 +17,7 @@ local V=Vector3
 ---@field awaitAnswer? boolean
 ---@field tuning? integer
 ---@field signalReady? boolean
+---@field lineTime number
 ---@field cue? TideRadio
 ---@field calls (TideRadio|TideScene)[]
 ---@field panel? {row: integer, speaker: string, line: string, level: number, fade: number, capturing: boolean}
@@ -32,12 +34,14 @@ local function play(s,k,level,loop)
     s:Stop();s:Play(sound,0,level)
 end
 local dispatch={
-    "末班列车没有离站。我们把车厢改成了育儿舱。",
-    "风机还有电。那些敲门声，是孩子们在打拍子。",
-    "白礁医院，七十二名新生儿。氧气只剩一小时。",
-    "中继接通。只够再做一次大功率传输。",
-    "航道已公开。海面上的每一盏灯，都在向这里靠近。",
-    "浮升完成。七十二次心跳，第一次听见海风。"}
+    "末班车没开走。车厢嘛，改成育儿舱了。",
+    "风机还有电！听到没得？那是娃儿在打拍子。",
+    "白礁医院，七十二个新生儿。氧气只够一个钟头了。",
+    "中继接通了。大功率传输只剩一回机会。",
+    "航道公开了！你看那些灯，都往我们这边拢了！",
+    "浮上来了。七十二个娃儿，头一回听到海风。"}
+local berth={duration=5.2,lead="海燕号，慢慢拢哈。",at=2.4,tail="绳子甩过来，我给你拴起。"}
+local warning={duration=5.8,lead="收油，收油！我喊你甩绳子……",at=2.96,tail="哪个喊你把船都甩过来嘛？"}
 local fields={"x","z","yaw","hull","water","charge","parts","found","looted","ending","clock","upgrade","target","archive","chapter","track","seed","lastTalk"}
 function G:save()
     if self.mode=="film" or self.mode=="photo" or not self.path then return end
@@ -67,19 +71,40 @@ function G:alert(msg,duration)
 end
 function G:radio(i)
     self.cue=nil
-    play(self.voice,"rx"..(i+5),.94)
     self.rx=dispatch[i];self.rxTime=6.7
 end
 ---@param cue TideRadio
 function G:receive(cue)
-    play(self.voice,cue.clip,.94)
     self.cue=cue
-    self.rx,self.rxTime=cue.lead,self.voice.sound.length
+    self.rx,self.rxTime=cue.lead,cue.duration
+end
+---@param g TideVoyage
+local function harbourCall(g,a)
+    -- Neighbouring pontoons share one approach. Re-arm only on open water.
+    if g.hailed then
+        for _,b in ipairs(W.towns) do if g:distance(b)<90 then return end end
+        g.hailed=false
+    end
+    if g.speed<=0 or g.hit>0 or g.rxTime>0 then return end
+    -- The course to the receiver crosses the harbour's automatic hail zone.
+    if g.track==1 and (g.chapter==1 or g.chapter==4 or g.chapter==5) then return end
+    local fx,fz=sin(a),cos(a)
+    local reach=42+min(40,g.speed*1.5)
+    for _,b in ipairs(W.towns) do
+        local dx,dz=b.x-g.x,b.z-g.z
+        local range=d(dx,dz)
+        -- Look ahead to the service radius, ignoring boats passing abeam.
+        if range>42 and range<reach and dx*fx+dz*fz>0 and abs(dx*fz-dz*fx)<34 then
+            g.hailed=true
+            g:receive(g.speed>8 and warning or berth)
+            return
+        end
+    end
 end
 function G:reset()
     self.chapter,self.track,self.seed,self.lastTalk=0,0,0,0
     self.pulse,self.window,self.panel=0,false,nil
-    self.cue=nil
+    self.hailed,self.cue=false,nil
     self.archive=0;self.resetTime=0
     self.x,self.z,self.yaw,self.speed,self.bank=0,0,0,0,0
     self.charge,self.water,self.hull,self.parts=100,100,100,0
@@ -197,14 +222,9 @@ function G:advance(dt,k)
     end
     self.msgTime=max(0,self.msgTime-dt);self.rxTime=max(0,self.rxTime-dt)
     if self.cue then
-        -- The radio can finish and release its clip while the chart pauses navigation.
-        local clip=self.voice.sound
-        if not clip or self.rxTime==0 or (audio.playing and not self.voice.playing) then
-            self.rxTime,self.cue=0,nil
-        else
-            local t=audio.playing and self.voice.timePosition or clip.length-self.rxTime
-            self.rxTime=max(0,clip.length-t)
-            if t>=self.cue.at then self.rx=self.cue.tail end
+        if self.rxTime==0 then self.cue=nil
+        elseif self.cue.duration-self.rxTime>=self.cue.at then
+            self.rx=self.cue.tail
         end
     end
     if k.dive then
@@ -268,7 +288,7 @@ function G:advance(dt,k)
     self.x,self.z,self.speed=x,z,s
     Echo.transit(self)
     if self.hull<=0 then self:rescue();return end
-    if k.use then self:interact() end
+    if k.use then self:interact() else harbourCall(self,a) end
     if self.autosave>=12 then self.autosave=0;self:save() end
     self.zoom=clamp(self.zoom-(k.wheel or 0)*1.55,10,40)
     if k.drag then
@@ -329,7 +349,7 @@ function G:step(dt,k)
     -- Dialogue carries its own score. Keep the navigation loop running under it
     -- so skipping a call or leaving the radio never restarts the music.
     local film=self.mode=="film"
-    local target=self.mode=="dialogue" and 0 or (not film and self.voice.playing and .29 or 1)
+    local target=self.mode=="dialogue" and 0 or 1
     local mix=self.music.attenuation
     mix=target+(mix-target)*math.exp(-dt*(target<mix and 14 or 3))
     self.music.attenuation=abs(mix-target)<.001 and target or mix
@@ -360,6 +380,7 @@ function G:step(dt,k)
         self.mode=self.mode=="map" and "play" or "map"
     elseif self.mode=="map" then
         if k.pick or k.third then
+            if self.track==1 then self.cue,self.rxTime=nil,0 end
             self.track=0;self.target=k.pick or 3;self:guide();self.mode="play"
         end
     else
