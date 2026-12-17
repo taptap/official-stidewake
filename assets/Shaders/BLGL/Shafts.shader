@@ -11,14 +11,16 @@ uniform vec4 lights=vec4(1.,1.,0.,0.); // sun, inspection lamp, night, lamp drop
 uniform float focus_gain=1.;
 uniform float beam_gain=1.;
 uniform float elapsed = 0.;
-float column(vec2 origin, vec2 ray, vec2 anchor, float radius, float far_t) {
+uniform vec4 columns[28]; // centre (or well slope), radius, strength
+float column(vec2 origin, vec2 ray, vec2 anchor, float r, float far_t) {
+    float radius=max(.001,r); // A standalone material preview has zeroed uniforms.
     float ss=dot(ray,ray)+.00001;
     vec2 delta=anchor-origin;
     float t=dot(delta,ray)/ss;
     vec2 p=delta-t*ray;
     float width=radius*inversesqrt(ss);
     float span=smoothstep(-width,width,t)-smoothstep(-width,width,t-far_t);
-    return span*exp2(-dot(p,p)/(radius*radius))*min(3.0,width)*exp2(-.029*max(t,0.0));
+    return span*min(3.0,width)*exp2(-dot(p,p)/(radius*radius)-.029*max(t,0.0));
 }
 // Folds of different wavelengths cross and deform. The coordinates are in
 // the refracted light's plane, so a caustic stays put as the camera pans.
@@ -58,37 +60,33 @@ void fragment() {
     // move in metres, independently of both view direction and field of view.
     float beam=0.;
     for (int i=0;i<16;i++) {
-        float n=float(i);
-        float j=fract(n*.317+.62);
-        vec2 offset=vec2(sin(n*13.971)*17.3,cos(n*9.754)*12.8);
-        offset+=vec2(.37*sin(t*.344+n),.33*cos(t*.47+n));
-        float amp=.61+.36*cos(t*.47+n*7.);
-        beam+=amp*column(p,v,offset,.24+j*j*1.45,limit);
+        vec4 c=columns[i];
+        beam+=c.w*column(p,v,c.xy,c.z,limit);
     }
     for(int i=0;i<12;i++){
-        float j=float(i);
-        vec2 delta=vec2(.12*sin(2.39*j+.42*t),.088*cos(3.81*j+.39*t));
+        vec4 c=columns[16+i];
         vec2 well=i<7?vec2(-4.3,-6.8):vec2(7.1,-10.8);
-        float width=.049+.33*fract(j*.733);
-        beam+=column(p+eye.y*delta,v+ray.y*delta,well,width,limit)*1.55;
+        beam+=column(p+eye.y*c.xy,v+ray.y*c.xy,well,c.z,limit)*c.w;
     }
     // A loose layer of sediment drifts just above the bottom. Integrate only
     // the visible segment so the shelf and the observation windows occlude it.
     float silt=0.;
     float haze=0.;
+    vec3 origin=eye-centre;
+    vec2 startUv=(origin.xz-vec2(t*.18,t*.046))*.048+origin.y*vec2(.014,.029);
+    vec2 uvRate=ray.xz*.048+ray.y*vec2(.014,.029);
     for(int i=0;i<12;i++){
         float d=(float(i)+.5)*limit/12.;
-        vec3 here=eye-centre+ray*d;
-        vec2 uv=(here.xz-vec2(t*.18,t*.046))*.048+here.y*vec2(.014,.029);
-        vec4 eddy=textureLod(drift_field,uv,3.1);
+        float height=origin.y+ray.y*d;
+        vec4 eddy=textureLod(drift_field,startUv+uvRate*d,3.1);
         float density=smoothstep(.39,.82,eddy.g+.38*(eddy.r-.5));
-        float floorLayer=exp(-abs(here.y-.59-eddy.r*1.55)*1.19);
+        float floorLayer=exp(-abs(height-.59-eddy.r*1.55)*1.19);
         float scattering=smoothstep(.72,4.85,d)*exp2(-.083*d);
         silt+=density*floorLayer*scattering;
         // The lamp sits below the eyes. Only count illuminated particles
         // inside its cone, not a uniform veil in front of the viewport.
         vec3 lampRay=viewRay*d+vec3(0.,lights.w,0.);
-        float cone=smoothstep(.78,.983,abs(lampRay.z)/max(.001,length(lampRay)));
+        float cone=smoothstep(.78,.983,abs(lampRay.z)*inversesqrt(max(.000001,dot(lampRay,lampRay))));
         haze+=cone*cone*(.28+.72*density)*scattering*exp2(-.139*d);
     }
     silt*=limit/12.;

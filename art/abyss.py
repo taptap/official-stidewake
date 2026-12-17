@@ -30,64 +30,67 @@ drum(0,3,0,.94,.64,'iron')
 drum(0,3.62,0,.79,.1,'cyan')
 B(0,-1.99,-2.15,4,.22,.17,'amber')
 save('Cradle')
-start()
-drum(0,-24,0,.34,22,'iron')
-for i in [-1,1]:
-    line((i*3,0,0),(i*8,-23,0),.079,'rust',3)
-    line((i*2,0,1),(i*5,-23,2),.045,'tar',2)
-for y in range(-22,-3,3):drum(0,y,0,.52,.22,'aqua',12)
-save('Cable')
-start()
-for i in range(82):
-    a=rand(0,tau);r=rand(10,45);x=cos(a)*r;z=sin(a)*r
-    h=rand(1,6)
-    T((x,-4,z),(x+1,h*.6,z),rand(1,4),'stone',7,rand(.65,2.2))
-    if i%2:
-        for j in range(11):
-            t=rand(0,tau)
-            p=(x+cos(t),0,z+sin(t))
-            q=add(p,(cos(t)*.67,rand(1.2,3.45)+h*.33,sin(t)*.48))
-            T(p,q,.08,'ash',4,.034)
-            for l in [-1,0,1]:
-                end=add(q,(l*.32,rand(.29,.78),rand(-.17,.17)))
-                T(q,end,.053,'nickel',4,.012)
-                S(end,(.068,.12,.068),'aqua' if i%3 else 'amber',5,3)
-    else:
-        for j in range(6):
-            a=rand(0,tau);w=rand(.12,.42)
-            p=(x+cos(a),0,z+sin(a));v=rand(4.1,10.8);u=rand(-1,1)
-            for k in range(7):
-                q=(x+cos(a)+sin(k*.85+a)*.57+u*k*.28,v*(k+1)/7,z+sin(a)+.15*k)
-                s=(w*cos(a),0,w*sin(a))
-                fin(p,q,add(q,s),add(p,s),'kelp')
-                p=q
-save('Garden')
-start()
-# Manta ray with flared cephalic fins and photophores
-S((0,0,.24),(1.21,.43,2.02),'glass')
-for side in [-1,1]:
-    def point(r,t):
-        w=1-r
-        return (side*(.43+r*4.9),sin(r*5)*.43+r*r*.8+.34*sin(t*pi)*w,1.9-r*2.7-t*(w**2*3.4+.17))
-    for j in range(11):
-        u=j/11;v=(j+1)/11
-        for k in range(4):
-            a=k/4;b=(k+1)/4
-            fin(point(u,a),point(u,b),point(v,b),point(v,a),'glaze' if k<3 else 'ash')
-        T(point(u,0),point(v,0),.032,'aqua')
-        for t in [.21,.44]:S(point(u,t),(.068,.052,.072),'cyan',6,3)
-    T((side*.67,0,1.38),(side*.97,.16,2.72),.27,'ash',8,.069)
-    S((side*.87,.14,1.48),(.092,.091,.12),'warm',6,4)
-T((0,0,-1.42),(0,.12,-5.91),.135,'nickel',8,.008)
-save('Ray')
-start()
-for i in range(63):
-    x=rand(-4,4);y=rand(-1.5,1.5);z=rand(-6,6)
-    S((x,y,z),(.054,.09,.237),'nickel',6,4)
-    fin((x,y,z-.14),(x,y+.12,z-.36),(x,y-.12,z-.36),(x,y-.04,z-.2),'ochre')
-    S((x,y+.043,z+.09),(.027,.027,.038),'aqua',5,3)
-save('School')
 with (ROOT/'scripts/depths.lua').open('w') as f:
     f.write('return {\n')
     for name,materials in catalog.items():f.write('  '+name+'={'+','.join(repr(s) for s in materials)+'},\n')
     f.write('}\n')
+
+def legacy_reef():
+    # Original studies, replaced in the game by Littoral prefabs.
+    start()
+    drum(0,-24,0,.34,22,'iron')
+    for i in [-1,1]:
+        line((i*3,0,0),(i*8,-23,0),.079,'rust',3)
+        line((i*2,0,1),(i*5,-23,2),.045,'tar',2)
+    for y in range(-22,-3,3):drum(0,y,0,.52,.22,'aqua',12)
+    save('Cable')
+    start()
+    for i in range(82):
+        a=rand(0,tau);r=rand(10,45);x=cos(a)*r;z=sin(a)*r
+        h=rand(1,6)
+        T((x,-4,z),(x+1,h*.6,z),rand(1,4),'stone',7,rand(.65,2.2))
+        if i%2:
+            for j in range(11):
+                t=rand(0,tau)
+                p=(x+cos(t),0,z+sin(t))
+                q=add(p,(cos(t)*.67,rand(1.2,3.45)+h*.33,sin(t)*.48))
+                T(p,q,.08,'ash',4,.034)
+                for l in [-1,0,1]:
+                    end=add(q,(l*.32,rand(.29,.78),rand(-.17,.17)))
+                    T(q,end,.053,'nickel',4,.012)
+                    S(end,(.068,.12,.068),'aqua' if i%3 else 'amber',5,3)
+        else:
+            for j in range(6):
+                a=rand(0,tau);w=rand(.12,.42)
+                p=(x+cos(a),0,z+sin(a));v=rand(4.1,10.8);u=rand(-1,1)
+                for k in range(7):
+                    q=(x+cos(a)+sin(k*.85+a)*.57+u*k*.28,v*(k+1)/7,z+sin(a)+.15*k)
+                    s=(w*cos(a),0,w*sin(a))
+                    fin(p,q,add(q,s),add(p,s),'kelp')
+                    p=q
+    save('Garden')
+    start()
+    # Manta ray with flared cephalic fins and photophores
+    S((0,0,.24),(1.21,.43,2.02),'glass')
+    for side in [-1,1]:
+        def point(r,t):
+            w=1-r
+            return (side*(.43+r*4.9),sin(r*5)*.43+r*r*.8+.34*sin(t*pi)*w,1.9-r*2.7-t*(w**2*3.4+.17))
+        for j in range(11):
+            u=j/11;v=(j+1)/11
+            for k in range(4):
+                a=k/4;b=(k+1)/4
+                fin(point(u,a),point(u,b),point(v,b),point(v,a),'glaze' if k<3 else 'ash')
+            T(point(u,0),point(v,0),.032,'aqua')
+            for t in [.21,.44]:S(point(u,t),(.068,.052,.072),'cyan',6,3)
+        T((side*.67,0,1.38),(side*.97,.16,2.72),.27,'ash',8,.069)
+        S((side*.87,.14,1.48),(.092,.091,.12),'warm',6,4)
+    T((0,0,-1.42),(0,.12,-5.91),.135,'nickel',8,.008)
+    save('Ray')
+    start()
+    for i in range(63):
+        x=rand(-4,4);y=rand(-1.5,1.5);z=rand(-6,6)
+        S((x,y,z),(.054,.09,.237),'nickel',6,4)
+        fin((x,y,z-.14),(x,y+.12,z-.36),(x,y-.12,z-.36),(x,y-.04,z-.2),'ochre')
+        S((x,y+.043,z+.09),(.027,.027,.038),'aqua',5,3)
+    save('School')

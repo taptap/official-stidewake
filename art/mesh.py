@@ -23,6 +23,15 @@ class Mesh:
     def __init__(self):
         self.vertices=[]
         self.groups=defaultdict(list)
+        self.far={}
+
+    def far_grid(self,first,cols,rows,dx,dy):
+        # Collapse only interior samples. Keep the split UV seam and both ends.
+        for j in range(rows):
+            y=j if j==rows-1 else j-j%dy
+            for i in range(cols):
+                x=i if i==cols-1 else i-i%dx
+                if (x,y)!=(i,j):self.far[first+j*cols+i]=first+y*cols+x
 
     def polygon(self,points,material,uv=None,normal=None):
         n=normal or norm(*points[:3])
@@ -87,21 +96,52 @@ class Mesh:
                 a=start+j*(n+1)+i;b=a+n+1
                 idx.extend((a,a+1,b,b,a+1,b+1) if sky else (a,b,a+1,b,b+1,a+1))
 
-    def save(self,name):
+    @staticmethod
+    def clean(verts,tri,mat):
+        # Equal positions alone are insufficient: some shaders expand UV-coded
+        # particles or animate coincident vertices with different growth rates.
+        if mat not in ('Reef','Salvage','Pelagic','Whale','jelly'):
+            return tri
+        v=verts[tri]
+        same=v==np.roll(v,1,axis=1)
+        collapsed=same[:,:,:3].all(axis=2) & same[:,:,7]
+        if mat in ('Reef','Salvage'):
+            band=np.floor(v[:,:,6]+.01)
+            collapsed &= band==np.roll(band,1,axis=1)
+        return tri[~collapsed.any(axis=1)]
+
+    def save(self,name,lod=2.):
         data=bytearray(b'UMDL')
         def uint(*n): data.extend(struct.pack('<'+'I'*len(n),*n))
         verts=np.array(self.vertices,dtype='<f4')
-        uint(1,len(verts),11,0,0); data.extend(verts.tobytes())
-        flat=[i for g in self.groups.values() for i in g]
-        size=2 if len(verts)<65536 else 4
+        remap=np.arange(len(verts))
+        for i,k in self.far.items():remap[i]=k
+        groups=[]
+        for mat,indices in self.groups.items():
+            original=np.asarray(indices).reshape(-1,3)
+            levels=[self.clean(verts,original,mat)]
+            if lod and self.far:
+                far=remap[original]
+                if not np.array_equal(far,original):
+                    far=far[(far!=np.roll(far,1,axis=1)).all(axis=1)]
+                    levels.append(self.clean(verts,far,mat))
+            groups.append(levels)
+        flat=np.concatenate([tri for levels in groups for tri in levels]).ravel()
+        used=np.zeros(len(verts),dtype=bool)
+        used[flat]=True
+        flat=(np.cumsum(used)-1)[flat]
+        packed=verts[used]
+        uint(1,len(packed),11,0,0); data.extend(packed.tobytes())
+        size=2 if len(packed)<=65536 else 4
         uint(1,len(flat),size);data.extend(np.array(flat,dtype='<u2' if size==2 else '<u4').tobytes())
         uint(len(self.groups));offset=0
-        for g in self.groups.values():
-            uint(0,1);data.extend(struct.pack('<f5I',0,0,0,0,offset,len(g)));offset+=len(g)
+        for levels in groups:
+            uint(0,len(levels))
+            for level,tri in enumerate(levels):
+                data.extend(struct.pack('<f5I',lod if level else 0,0,0,0,offset,tri.size))
+                offset+=tri.size
         uint(0,0)
         data.extend(struct.pack('<6f',*verts[:,:3].min(axis=0),*verts[:,:3].max(axis=0)))
         for g in self.groups.values(): data.extend(struct.pack('<3f',*verts[g,:3].mean(axis=0)))
         (ASSETS/'Models'/f'{name}.mdl').write_bytes(data)
         return list(self.groups)
-
-

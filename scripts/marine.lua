@@ -62,6 +62,23 @@ function M.build(W,light,mats)
     spot.lightType=LIGHT_SPOT;spot.range=55;spot.fov=78;spot.color=Color(1,.949,.881)
     W.subLight=spot;spot.affectVolumetricFog=true;spot.volumetricFogIntensity=.41
 end
+-- Shafts.shader shares these 16 centres and 12 well slopes across all pixels.
+-- Use the scene clock so a paused photo or a cut keeps the beams with the water.
+local columns=VectorBuffer()
+local function updateShafts(mat,t)
+    local sin,cos=math.sin,math.cos
+    columns:Seek(0)
+    for n=0,15 do
+        local j=(n*.317+.62)%1
+        columns:WriteVector4(Vector4(sin(n*13.971)*17.3+.37*sin(t*.344+n),
+            cos(n*9.754)*12.8+.33*cos(t*.47+n),.24+j*j*1.45,.61+.36*cos(t*.47+n*7)))
+    end
+    for j=0,11 do
+        columns:WriteVector4(Vector4(.12*sin(2.39*j+.42*t),.088*cos(3.81*j+.39*t),
+            .049+.33*((j*.733)%1),1.55))
+    end
+    mat:SetShaderParameter("columns",columns)
+end
 function M.tick(W,g,s,t)
     W.diver.enabled=g.mode=="dive" or g.submerged==true
     W.well.enabled=W.diver.enabled
@@ -102,6 +119,7 @@ function M.tick(W,g,s,t)
         local lights=Variant(Vector4(sun,lamp,s.nightMix,drop))
         local elapsed=Variant(t)
         local solar=Variant(s.mainDir)
+        updateShafts(W.sunshafts,t)
         for _,mat in ipairs(W.waterLayers) do
             mat:SetShaderParameter("centre",centre)
             mat:SetShaderParameter("elapsed",elapsed)

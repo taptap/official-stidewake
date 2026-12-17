@@ -405,10 +405,8 @@ def bench():
     for j in range(5):
         T((0,-3.56,-3.17),(0,-3.51+j*.037,-3.17),.537-j*.059,['seal','steel','shell','seal','warm'][j],24)
 if __name__=='__main__':
+    # The original hair and face passes advance the seed for the cabin LEDs.
     for a in [0,1]:
-        begin();face(a);hair(a);headset(a);save('Face'+str(a))
-        begin();jacket(a);save('Jacket'+str(a))
-    for p in ['Sleeve','Cuff']:begin();limb(p);save(p)
-    for t in [-1,1]:begin();hand(t);save('Left' if t<0 else 'Right')
+        begin();face(a);hair(a)
     begin();bench();save('Cabin')
     (ROOT/'scripts/portraits.lua').write_text('return {\n'+''.join('  '+k+'={'+','.join(map(repr,v))+'},\n' for k,v in out.items())+'}\n',encoding='utf8')

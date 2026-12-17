@@ -82,6 +82,8 @@ def medusa():
     rng=random.Random(540)
     # UV bands keep the bell, oral arms and marginal strands in one draw.
     def sheet(surface,cols,rows,band):
+        # Keep all marginal strands and the full circumference of the bell.
+        m.far_grid(len(m.vertices),cols+1,rows+1,1,2)
         for j in range(rows+1):
             for i in range(cols+1):
                 u=i/cols;v=j/rows
@@ -116,7 +118,7 @@ def medusa():
             edge=w*(2*u-1)*(1-v*.86)+.071*v*sin(a*7.+v*13.)
             return (rho*x+edge*sin(a),y-v*h,rho*z-edge*cos(a)+.22*v*v)
         sheet(tent,1,54,4)
-    save('Medusa')
+    catalog['Medusa']=m.save('Medusa',lod=5.)
 if __name__=='__main__':
-    nursery();capsule();medusa()
+    capsule();medusa()
     (ROOT/'scripts/life.lua').write_text("return {"+",".join(k+"={"+",".join(map(repr,v))+"}" for k,v in catalog.items())+"}\n",encoding='utf8')

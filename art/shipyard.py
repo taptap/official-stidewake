@@ -51,9 +51,8 @@ def stencil(x,y,z,w,h,rect):
     m.polygon([(x-w/2,y,z),(x-w/2,y+h,z),(x+w/2,y+h,z),(x+w/2,y,z)],'transfers',
               [(u/2048,v/1024) for u,v in ((left,bottom),(left,top),(right,top),(right,bottom))])
 def insignia(x,y,z,s,mat):
-    for i in (-1,1):
-        B(x,y-s*.1,z,s*.72,s*.2,.016,mat)
-        B(x,y-s*.36,z,s*.2,s*.72,.017,mat)
+    B(x,y-s*.1,z,s*.72,s*.2,.016,mat)
+    B(x,y-s*.36,z,s*.2,s*.72,.017,mat)
 def vessel():
     begin()
     deck(0,[(-1,1.05,-3.2,3.8),(.35,1.64,-3.5,4.7),(.73,1.67,-3.45,4.85)],'iron')

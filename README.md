@@ -38,8 +38,9 @@
 - Lua 运行时搭景，场景树随启动创建。编辑器空白场景不代表运行画面。美术源在 art，运行资产在 assets，机制与关卡在 scripts。脚本按米、Y 向上、Z 向前设计。
 - 运行时直接加载预生成模型和贴图。仅重建资产时需 Python、NumPy、Numba、SciPy 与 Pillow。从工程根目录运行 `python -B art/petrel.py` 重建海燕号和自遮蔽。art/occlusion.py 将遮蔽值与边缘遮罩打入 UV。模型资源名 Kestrel，旧 Petrel 用于远景船队。
 - 用 `python -B art/atoll.py` 重建海上温室楼、植被、码头、溢流、外海楼群和飞艇。脚本也输出 scripts/atoll.lua，包含外海楼群碰撞位置。浮港船体、弧帆、楼体外构件和高架列车由 art/breakwater.py 生成。art/life.py 生成救生舱细节、水母和补给浮标，art/spray.py 生成飞沫粒子种子。art/atmosphere_bake.py 与 art/surface_fields.py 重建云层散射和材质数据。art/city.py 与 art/abyss.py 生成原有城市和海底模型。重新生成会覆盖对应资产和材质索引。
+- 港口构件、珊瑚、海草、拱门和水母的远景 LOD 与近景共用顶点，生成器将两级索引写入同一个 `.mdl`。重建时保留 `art/mesh.py` 中按材质筛面的规则，避免误删着色器展开或驱动的几何。
 - art/radio.ps1 需用 UTF-8 读取并运行，使用本机 Microsoft Huihui Desktop 合成虚构电台声线。art/score.py 用 SciPy、NumPy 和 ffmpeg 生成音乐、广播混音和音效。重制前需先创建 .cache/look，已有成品无需这些开发依赖。
-- 角色重建前先用 `git lfs pull` 取回 `art/cast/` 下的 GLB。`python -B art/linche.py` 生成林澈和共享眼部贴图，`python -B art/qiaolan.py` 生成乔岚，后者另需 `meshoptimizer==0.2.30a0`。`art/portraits.py` 保留驾驶舱和旧版角色的生成流程。直接游玩无需重建。
+- 角色重建前先用 `git lfs pull` 取回 `art/cast/` 下的 GLB。`python -B art/linche.py` 生成林澈和共享眼部贴图，`python -B art/qiaolan.py` 生成乔岚，后者另需 `meshoptimizer==0.2.30a0`。`art/portraits.py` 只导出驾驶舱和对应的材质索引。直接游玩无需重建。
 - art/stations.py 重建浮标、发电机、叶轮、救生艇和幼树。art/echoes.json 是对白与动作标记源，art/voices.ps1 和 art/dialogue.py 依次生成语音原件、混音及 scripts/lines.lua。
 - 在 PowerShell 用 .\Play.ps1 加单个参数复验。-trials 原线，-echo 新章，-screen 摄影与帧时，-pairs 14 组对照，-takes 定机位，-studio 海上摄影，-cast 角色动作，-master 片头，-storyfilm 新片。均使用 .cache/look 作输出目录，测试会覆盖同名测试存档或帧。正式航程不受影响。影片需分别录取，同一批次结束即编码。新片用 python -B art/reel.py 生成 .cache/look/Echoes.mp4，已有同名成片时拒绝覆盖。
 - 海底专用参数为 `-undersea -seacheck`、`-reef`、`-seapairs`、`-seafilm`，用途和编码命令见 [深蓝裂谷](docs/深蓝裂谷.md)。

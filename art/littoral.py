@@ -28,10 +28,12 @@ def finish(name,mat='Reef'):
     m.groups={mat:groups}
     m.vertices=vs
     print(name,len(m.vertices),len(groups)//3)
-    m.save('Littoral'+name)
+    # The seabed spans the whole dive; its small frond strip needs no second copy.
+    lod=3. if name.startswith('Colony') or name=='Grass' else 1.6 if name=='Arch' else None
+    m.save('Littoral'+name,lod=lod)
 def pt(p,a,x,y,z):
     return add(p,(cos(a)*x-sin(a)*z,y,sin(a)*x+cos(a)*z))
-def ribbon(rows,c,flip=False,loop=False):
+def ribbon(rows,c,flip=False,loop=False,far=None):
     # [row][column] continuous local normals. y is growth from foot to tip.
     a=np.asarray(rows,float)
     ny,nx=a.shape[:2]
@@ -40,6 +42,7 @@ def ribbon(rows,c,flip=False,loop=False):
     n=np.cross(j,i)*(-1 if flip else 1)
     n/=np.maximum(np.linalg.norm(n,axis=-1,keepdims=True),1e-8)
     start=len(m.vertices)
+    if far:m.far_grid(start,nx,ny,*far)
     for y in range(ny):
         for x in range(nx):
             m.vertices.append((*a[y,x],*n[y,x],x/(nx-1),y/(ny-1)))
@@ -55,7 +58,7 @@ def tube(pts,radii,c,n=7):
         a=unit(cross(t,(1,0,0) if abs(t[0])<.9 else (0,0,1)))
         b=cross(a,t)
         rows.append([add(p,mul(add(mul(a,cos(j*tau/n)),mul(b,sin(j*tau/n))),radii[i])) for j in range(n+1)])
-    ribbon(rows,c,False,True)
+    ribbon(rows,c,False,True,far=(2,1) if c in (6,16) else None)
 def rimrock(p,w,h,d,phase,c=1,n=13):
     rows=[]
     # The hard beds overhang the softer seams. Keep fissures continuous up
@@ -130,7 +133,7 @@ def table(p,w,h,c):
             y=h*v+rad*(tilt*sin(t)+edge*a*a+.058*cos(2*t+seed))
             row.append(add(p,(cos(t)*rad,y,.86*sin(t)*rad)))
         rows.append(row+[row[0]])
-    ribbon(rows,c,False,True)
+    ribbon(rows,c,False,True,far=(2,1))
 def branch(p,a,s,n,c):
     # Antlers fork below the end of the parent, with stout rounded tips.
     reach=r(.29,.69) if n else r(.09,.45)
@@ -194,7 +197,10 @@ def brain(p,size,phase):
             y=size*(.685*cos(t*2.52)+t*fold+.14*sin(u+phase)*t)
             row.append(add(p,(radius*sin(u),y,.85*radius*cos(u))))
         rows.append(row+[row[0]])
-    ribbon(rows,17,False,True)
+    ribbon(rows,17,False,True,far=(2,2))
+    # The foot has a reversed, split normal seam. Retain the same even spokes.
+    first=len(m.vertices)
+    for i in range(first,first+48,2):m.far[i]=i+1
     m.polygon(rows[-1][-2::-1],17,[(0,1)]*48,(0,-1,0))
 
 def anemone(p,s):
@@ -217,7 +223,7 @@ def vase(p,w,h,a,c):
             row.append(pt(p,a,lean+cos(t)*b,h*v+w*(.135*cos(3*t+a)+.28*sin(t))*v,
                           sin(t)*b+.145*h*v*v*cos(a*7)))
         rows.append(row+[row[0]])
-    ribbon(rows,c,False,True)
+    ribbon(rows,c,False,True,far=(2,1))
 def frond(p,h,w,a,c):
     phase=r(0,tau);angle=r(-.76,.66)
     rows=[]
@@ -228,7 +234,7 @@ def frond(p,h,w,a,c):
         blade=w*(.022+sin(t*pi)**.67)*(.91+.12*cos(t*38+phase))
         rows.append([pt(centre,a+1.93*t,k*blade,.23*blade*k*k*sin(27*t+k),
                         (.32+.31*sin(19*t+phase))*blade*k*k) for k in (-1,-.18,0,.18,1)])
-    ribbon(rows,c)
+    ribbon(rows,c,far=(2,1))
 def colony(k):
     start(213+k)
     rimrock((0,-.47,0),2.13,2.13,1.86,1.467+k,1,20)
