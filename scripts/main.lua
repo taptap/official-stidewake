@@ -78,7 +78,7 @@ function TideUpdate(_,data)
     local shot=(g.mode=="film" and g.cut) or (g.mode=="dialogue" and g.panel and g.panel.row)
         or (g.mode=="photo" and g.photo.index) or 0
     if not previous or previousMode~=g.mode or previousShot~=shot or (previous-here):Length()>5 then cutGuard=2 end
-    local enable=cutGuard<=0 and not (g.opening and g.opening.live)
+    local enable=cutGuard<=0 and not g.opening
     if enable~=blurState then require("atmosphere").zone:SetMotionBlurEnabled(enable);blurState=enable end
     cutGuard=math.max(0,cutGuard-1)
     previous,previousMode,previousShot=here,g.mode,shot

@@ -12,7 +12,8 @@ local V=Vector3
 ---@field wind SoundSource
 ---@field submix SoundSource
 ---@field fx SoundSource
----@field opening? TideOpening|TideKnock
+---@field opening? TideKnock
+---@field awaitAnswer? boolean
 ---@field tuning? integer
 ---@field signalReady? boolean
 ---@field cue? TideRadio
@@ -120,7 +121,10 @@ function G:start(playFilm)
     end
 end
 function G:embark()
-    if not self:start(false) then Echo.choose(self) end
+    if self:start(false) then return end
+    Echo.choose(self)
+    -- Only the first browser call needs a gesture to unlock audio.
+    if self.opening or self.tuning then self.awaitAnswer=GetPlatform()=="Web" end
 end
 function G:guide()
     self.count=0

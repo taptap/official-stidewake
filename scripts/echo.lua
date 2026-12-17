@@ -2,7 +2,7 @@
 local W=require("archipelago")
 local A=require("atmosphere")
 local C=require("cast")
-local Opening=require("opening")
+local Knock=require("knock")
 local goals=require("tidal").goals
 local beats=require("signals")[1].beats
 local V=Vector3
@@ -29,20 +29,25 @@ function E.talk(g,id)
     g.cue=nil;g.ping=-5;g.panel=nil
     if call.beats then
         g.voice:Stop();g.music.attenuation=0
-        g.opening=Opening.new(g)
+        g.opening=Knock.new(g)
         if g.opening then
             g:camera(0);W.eye.fov=54
         elseif not g.signalReady then g.tuning=0
         else sound(g.voice,call.clip,.91) end
-    else sound(g.voice,call.clip or "Talk"..id,.91) end
+    else
+        C.prepareCrew()
+        sound(g.voice,call.clip or "Talk"..id,.91)
+    end
     g:save()
 end
 function E.exit(g)
-    if g.opening then g.opening:close();g.opening=nil end
+    local opening=g.opening
+    if opening then opening:close();g.opening=nil end
     C.hide(W);g.voice:Stop()
+    g.awaitAnswer=false
     g.mode="play";g.panel=nil;g.tuning=nil;g.window=false;g.pulse=0
     g:guide();g:camera(0);W.eye.fov=54
-    if g.submerged then g.submerged=false;W.tick(0,g) end
+    if opening or g.submerged then g.submerged=false;W.tick(0,g) end
     g:save()
 end
 function E.choose(g)
@@ -210,23 +215,16 @@ function E.frame(g,dt,k)
     if mode=="dialogue" then
         local show=g.calls[g.episode] --[[@as TideScene]]
         local finish=k.skip
+        if g.awaitAnswer and (k.answer or input:GetMouseButtonPress(MOUSEB_LEFT)) then g.awaitAnswer=false end
         if g.opening and not finish then
-            local status=g.opening:step(dt)
-            if not status then
-                g.lineTime=g.opening.position
-                if not g.opening.live then W.tick(dt,g) end
-                return true
-            end
-            -- If the call has already played, never repeat it over the radio.
-            if status=="ended" or g.lineTime>0 then finish=true
-            else
-                g.opening:close();g.opening=nil;g.tuning=0
-            end
+            if not g.opening:step(dt) then return true end
+            finish=true
         end
         if g.tuning and not finish then
             -- The mixer runs through first-use shader stalls. Render each setup through
             -- the two-frame cut guard, then settle back on the buoy before the first knock.
             local shot=g.tuning//3
+            if shot>#show.lines+1 and g.awaitAnswer then return true end
             g.tuning=g.tuning+1
             dt=0
             local line=show.lines[shot]
@@ -241,7 +239,7 @@ function E.frame(g,dt,k)
                 sound(g.voice,show.clip,.91)
             end
         end
-        g.lineTime=g.lineTime+dt
+        if not finish then g.lineTime=g.lineTime+dt end
         local t=g.lineTime
         if finish or t+1e-6>=show.duration then
             E.exit(g)

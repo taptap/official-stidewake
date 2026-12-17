@@ -238,38 +238,46 @@ function R:echo(g,dt)
         self.savePath=g.path
         g.path=nil;g:embark()
         assert(g.mode=="dialogue" and g.episode==1 and (g.opening or g.tuning) and not g.voice.playing)
+        if g.opening then A.tod,A.weather,A.weatherTarget,A.wet=21,.82,.94,.73 end
         g:step(.08,{skip=true})
         assert(g.mode=="play" and e.target(g)==e.goals[1] and not g.opening and not g.tuning and not g.voice.playing)
         g:step(.01,{repeatTalk=true})
+        assert(not g.awaitAnswer)
+        -- Hold both paths past warm-up, as on a browser awaiting its first tap.
+        g.awaitAnswer=true
         return
     end
     if self.savePath then
+        if i<=16 then
+            g:step(dt,{})
+            assert(g.lineTime==0 and not g.voice.playing)
+            return
+        elseif i==17 then
+            self:capture("answer")
+            g:step(dt,{answer=true});assert(not g.awaitAnswer)
+            return
+        end
+        local root=require("cast").root
         if g.opening then
             assert(i<900 and not g.panel and not W.diver.enabled)
-            if g.lineTime<2.2 then g:step(dt,{});return end
-            assert(g.music.attenuation==0)
-            if g.opening.live then
-                local root=require("cast").root
-                assert(root:GetChild("TrialIce").enabled and not root:GetChild("TrialSun").enabled)
-                assert(g.voice.sound==g.opening.clip and not W.boat.enabled)
-            else
-                assert(not g.voice.playing and g.opening.image and g.opening.player:IsPlaying())
-            end
+            if g.lineTime<1.8 then g:step(dt,{});return end
+            assert(root:GetChild("TrialIce").enabled and not root:GetChild("TrialSun").enabled)
+            assert(A.tod==17.48 and A.weather==0 and A.wet==0)
+            assert(g.voice.sound==g.opening.clip and math.abs(g.voice.sound.length-5)<.001)
+            assert(g.music.attenuation==0 and not W.boat.enabled and W.dof.enabled)
+            self:capture("knock")
             print("TIDE opening replay",g.lineTime)
-        elseif g.tuning then
-            assert(i<900 and g.lineTime==0 and not g.voice.playing)
-            g:step(.08,{})
-            return
+            g:step(.01,{skip=true})
+            assert(A.tod==21 and A.weather==.82 and A.weatherTarget==.94 and A.wet==.73)
         else
-            assert(g.lineTime==0 and g.panel.row==0 and not W.diver.enabled and W.boat.enabled)
+            assert(not g.tuning and g.lineTime==0 and g.panel.row==0 and not W.diver.enabled and W.boat.enabled)
             assert(g.voice.playing and math.abs(g.voice.sound.length-8)<.01)
             g.lineTime=2.2;g:step(.01,{})
             assert(W.diver.enabled and g.panel.row==1)
+            g:step(.01,{skip=true})
         end
-        g:step(.01,{skip=true})
         assert(g.mode=="play" and e.target(g)==e.goals[1] and not g.opening and not g.voice.playing and not W.diver.enabled)
-        local root=require("cast").root
-        assert(W.boat.enabled and not root:GetChild("TrialIce") and not root:GetChild("TrialSun"))
+        assert(W.boat.enabled and not W.dof.enabled and not root:GetChild("TrialIce") and not root:GetChild("TrialSun"))
         g.path=self.savePath;self.savePath=nil
         local f=File(g.path,FILE_WRITE)
         f:WriteLine(cjson.encode({v=1,x=0,z=0,yaw=0,hull=100,water=100,charge=100,parts=0,found=1,looted=0,ending=0,clock=0,upgrade=0,target=2}))
@@ -281,13 +289,22 @@ function R:echo(g,dt)
     if i>2050 then error("timeout "..g.chapter.." "..g.mode.." "..g.x.." "..g.z) end
     if g.mode=="dialogue" then
         assert(g.episode==1 or g.episode>=5,"radio took the helm")
-        if g.lineTime>(g.episode==1 and 2.5 or 1.69) and not self.flags[g.episode] then
+        local cue=g.episode~=1 and 1.69 or g.opening and 3.55 or 5.5
+        if g.lineTime>cue and not self.flags[g.episode] then
+            if g.opening then
+                local root=require("cast").root
+                assert(not root:GetChild("TrialIce").enabled and root:GetChild("TrialSun").enabled)
+                assert(root:GetChild("Cabin").enabled and W.dof.enabled and not W.boat.enabled)
+            elseif g.episode==1 then
+                assert(g.panel.row==2 and not W.diver.enabled and require("cast").crew[0].node.enabled)
+            end
             print("TIDE acting",g.episode,g.chapter)
             self:capture("line"..g.episode);self.flags[g.episode]=true
         end
         g:step(g.opening and dt or .13,{})
         if g.mode=="play" then
-            assert(not g.opening and e.target(g)==e.goals[1] and g.msg:find("回敲"))
+            assert(self.flags[1] and not g.opening and W.boat.enabled and not W.dof.enabled)
+            assert(e.target(g)==e.goals[1] and g.msg:find("回敲"))
         end
         self.road=nil
         return
