@@ -114,16 +114,29 @@ local function menu(g,w,h)
     for i,item in ipairs(items) do
         button(item[1],item[2],x+(i%2==1 and -139 or 139),y-109+math.floor((i-1)/2)*83,256,(item[1]=="reset" or item[1]=="home") and gold or nil)
     end
-    txt(body,18,x,y+211,photo and "拖动环视   /   双指变焦   /   轻触画面恢复界面" or "拖回起点消耗 1 个零件   /   隐藏界面后轻触恢复",gray,mid)
+    if not photo and not g.showOnly then
+        button("station","保存并返回主界面",x,y+211,534,sea,60)
+    else
+        txt(body,18,x,y+211,photo and "拖动环视   /   双指变焦   /   轻触画面恢复界面" or "拖回起点消耗 1 个零件   /   隐藏界面后轻触恢复",gray,mid)
+    end
+end
+local function portraitImage(path)
+    local image=portraits[path]
+    if not image then
+        image=nvgCreateImage(c,path,0)
+        portraits[path]=image
+    end
+    return image
+end
+local function drawPortrait(image,x,y,w,h)
+    if image<=0 then return end
+    nvgBeginPath(c);nvgRect(c,x,y,w,h)
+    nvgFillPaint(c,nvgImagePattern(c,x,y,w,h,0,image,1));nvgFill(c)
 end
 ---@param speech TideRadioLine
 local function transmission(g,x,speech)
     local vg=c --[[@as NVGContextWrapper]]
-    local image=portraits[speech.image]
-    if not image then
-        image=nvgCreateImage(vg,speech.image,0)
-        portraits[speech.image]=image
-    end
+    local image=portraitImage(speech.image)
     local lin=speech.who==0
     local accent=lin and sea or gold
     -- Keep the face left of the bow and the caption inside the two control banks.
@@ -137,8 +150,7 @@ local function transmission(g,x,speech)
     if image>0 then
         local py=y-h+18*(1-a)
         backing(left+w*.23,py+h*.18,w*.58,h*.68,206,145)
-        nvgBeginPath(vg);nvgRect(vg,left,py,w,h)
-        nvgFillPaint(vg,nvgImagePattern(vg,left,py,w,h,0,image,1));nvgFill(vg)
+        drawPortrait(image,left,py,w,h)
     end
     -- The longest line needs 15 full-width glyphs even beside the tablet controls.
     local edgeX=rightSide-(T.active and 285 or 248)
@@ -253,9 +265,13 @@ local function map(g,w,h)
     for _,b in ipairs(W.loot) do if b.node.enabled then local a,d=xy(b);mark(a,d,3,gold) end end
     for _,b in ipairs(W.towns) do local a,d=xy(b);rect(a-4,d-4,8,8,gold) end
     local px,py=xy(g)
-    local dx,dy=xy(E.target(g) or g.goal)
-    if g.ending==0 or E.target(g) then line(px,py,dx,dy,sea) end
-    if E.target(g) then mark(dx,dy,15,gold);txt(body,15,dx+18,dy-21,E.target(g).name,gold) end
+    local mission=E.target(g)
+    local dx,dy=xy(mission or g.goal)
+    if g.ending==0 or mission then line(px,py,dx,dy,sea) end
+    if mission then
+        mark(dx,dy,15,gold)
+        txt(body,15,dx+18,dy-21,mission.name.."   "..math.floor(g:distance(mission)).." m",gold)
+    end
     for i,b in ipairs(W.sites) do
         local a,d=xy(b);local col=b.done and gray or sea
         circle(a,d,12,black,true);circle(a,d,12,col)
@@ -345,12 +361,39 @@ local function dive(g,w,h)
     txt(bold,17,x,h-89,g.msgTime>0 and g.msg or s,bright,mid)
     txt(body,15,x,h-42,"W S  前后     A D  转向     C  下潜     空格  上浮     右键  环视     L  探照灯     F  收回",sea,mid)
 end
+local function waypoint(g,w,h,goal,height,meters)
+    local angle=math.deg(math.atan(goal.x-g.x,goal.z-g.z))
+    local dd=(angle-g.yaw+540)%360-180
+    local bearing=w*.5+math.min(89,math.max(-89,dd))*2.23
+    mark(bearing,top+64,6,sea)
+    -- Keep one readout beside the bearing when the target leaves the view.
+    local x,y=bearing+(dd>0 and -58 or 58),top+65
+    if math.abs(dd)<40 and math.abs(g.orbit)<15 then
+        local p=W.eye:WorldToScreenPoint(Vector3(goal.x,height,goal.z))
+        local px,py=p.x*w,p.y*h
+        if p.x>.05 and p.x<.95 and p.y>.14 and p.y<.83 then
+            mark(px,py,10,ink);mark(px,py,7,sea)
+            local labelY=py+(py<top+215 and 32 or -32)
+            local side=px<leftSide+310 or px>rightSide-310
+            local blocked=T.active and side and (labelY<top+220 or labelY>bottom-390)
+            if not blocked and labelY>top+154 and labelY<bottom-130 then
+                x,y=math.max(leftSide+48,math.min(rightSide-48,px)),labelY
+            end
+        end
+    end
+    local size=T.active and 22 or 19
+    local half=math.floor(#meters*size*.3)+10
+    nvgBeginPath(c);nvgRoundedRect(c,x-half,y-15,half*2,30,5)
+    nvgFillColor(c,ink);nvgFill(c)
+    txt(mono,size,x,y,meters,sea,mid)
+end
 local function hud(g,w,h)
     local x=w*.5
     local mission=E.target(g)
     local goal=mission or g.goal
     local task=mission and ({"去听音浮标回敲","启动潮汐发电机","拖带黄色救生艇","穿过两盏蓝灯之间","送乔岚回橙帆浮港"})[g.chapter] or "前往"..goal.name
-    local destination=task.."    "..math.floor(g:distance(goal)).." m"
+    local meters=math.floor(g:distance(goal)).." m"
+    local destination=task.."    "..meters
     -- Leave the horizon and wake clear between the instruments.
     backing(x-203,top-30,406,82,106,95)
     if T.active then
@@ -373,7 +416,6 @@ local function hud(g,w,h)
         txt(body,14,29,102,not mission and g.ending>0 and "救援完成  /  长按 N 两秒重开" or destination,bright)
         txt(body,13,29,129,mission and "J   切回主线     K   回看对话" or (g.seed>0 and "J   回看尾声" or "J   第七十三声")..(g.lastTalk>0 and "      K   回看对话" or ""),gold)
     end
-    local angle=math.deg(math.atan(goal.x-g.x,goal.z-g.z))
     nvgSave(c);nvgTranslate(c,0,top)
     for i=-20,20 do
         local delta=(math.floor(g.yaw/5)+i)*5-g.yaw
@@ -387,14 +429,7 @@ local function hud(g,w,h)
     rect(x-1,42,2,14,gold)
     nvgRestore(c)
     if mission or g.ending==0 then
-        local dd=(angle-g.yaw+540)%360-180
-        mark(x+math.min(89,math.max(-89,dd))*2.23,top+64,6,sea)
-        if math.abs(dd)<40 and math.abs(g.orbit)<15 then
-            local p=W.eye:WorldToScreenPoint(Vector3(goal.x,mission and (g.chapter==2 and 35 or 13) or 21,goal.z))
-            if p.x>.05 and p.x<.95 and p.y>.14 and p.y<.83 then
-                mark(p.x*w,p.y*h,10,ink);mark(p.x*w,p.y*h,7,sea)
-            end
-        end
+        waypoint(g,w,h,goal,mission and (g.chapter==2 and 35 or 13) or 21,meters)
     end
     if g.ping>=0 then
         for _,b in ipairs(W.loot) do
@@ -428,6 +463,7 @@ local function hud(g,w,h)
     if near then rect(x-118,h*.63,236,37,ink);txt(bold,16,x,h*.63+18,near,sea,mid) end
     notice(g,x,h-91)
     local keys="WASD  驾驶     Shift  加速     空格  制动     Q  扫描     E  交互     Tab  切换     M  航图     F1  摄影"
+    if not g.showOnly then keys=keys.."     Esc  主界面" end
     local vg=c --[[@as NVGContextWrapper]]
     nvgFontBlur(vg,1.5);txt(body,13,x,h-30,keys,black,mid)
     nvgFontBlur(vg,0);txt(body,13,x,h-31,keys,bright,mid)
@@ -495,6 +531,10 @@ local function story(g,w,h)
         txt(bold,23,x,h-141,g.wrong>0 and (knock and "再听一次" or "等指针对准") or title,bright,mid)
         if knock then
             rhythm(x,h-100,g.echoIndex,#g.answer)
+            if T.knockProgress then
+                rect(x-99,h-81,198,4,edge)
+                rect(x-99,h-81,198*T.knockProgress,4,T.knockProgress==1 and gold or sea)
+            end
         else
             rect(x-180,h-106,360,12,ink);rect(x-53,h-106,106,12,sea)
             rect(x-183+g.cursor*360,h-113,6,26,bright)
@@ -504,7 +544,7 @@ local function story(g,w,h)
             if knock then
                 button("one","短音",x-108,bottom-65,188,sea);button("two","长音",x+108,bottom-65,188,gold)
             else button("use","锁相",x,bottom-65,244,g.window and gold or sea) end
-        else txt(body,15,x,h-48,knock and "1   短音       2   长音       B   离开" or "E   确认        B   离开",bright,mid) end
+        else txt(body,17,x,h-48,knock and "空格短按   短音       长按 0.35 秒   长音       B   离开" or "E   确认        B   离开",bright,mid) end
     end
 end
 local function lens(p,w,h)
@@ -560,6 +600,99 @@ local function stats(x,y)
     txt(mono,14,x,y+462,renderer:GetTemporalShadowStaticCache() and "CACHE ON" or "CACHE OFF",gray)
     txt(body,13,x+192,y+462,"复制 "..number("copies").." / 帧",gray,right)
 end
+local function station(g,w,h)
+    local s=g.station
+    local home,art,radio=s.page=="home",s.page=="art",s.page=="radio"
+    local span=rightSide-leftSide
+    local x=leftSide+span*.082
+    local y=(top+bottom)/2-360
+    local width=390
+    local hero=rightSide-span*.265
+    local function figure(speech,cx,size)
+        drawPortrait(portraitImage(speech.image),cx-size*.4,h-size,size*.8,size)
+    end
+    -- Keep the title legible at sunset without tinting the sky behind the crew.
+    nvgBeginPath(c);nvgRect(c,0,0,w,h)
+    nvgFillPaint(c,nvgLinearGradient(c,x+50,0,x+span*.59,0,color(3,16,24,241),color(4,23,34,12)));nvgFill(c)
+    local speech
+    if radio or art then
+        local call=g.calls[s.focus]
+        speech=art and s.art[s.focus] or (s.elapsed<call.at and call.lead or call.tail)
+        figure(speech,hero,math.min(h*.96,span*.75))
+    else
+        local size=math.min(h*.90,span*.55)
+        figure(s.art[5],hero+size*.227,size)
+        figure(s.art[1],hero-size*.225,size*.87)
+    end
+    gradient(0,h*.69,w,h*.31,0,246)
+    if not home and s.page~="confirm" then
+        button("back",radio and "结束回看" or "返回",rightSide-108,top+60,154,bright,58)
+    end
+    if radio then
+        local call=g.calls[s.focus]
+        txt(mono,19,x,y+248,"CH 09    /    0"..s.focus,gray)
+        txt(bold,56,x-3,y+315,speech.who==0 and "林澈" or "乔岚",speech.who==0 and sea or gold)
+        txt(bold,29,x,y+392,speech.text,bright)
+        rect(x,y+458,410,3,edge);rect(x,y+458,410*s.elapsed/call.duration,3,sea)
+        return
+    end
+    local start,step=324,74
+    if home then
+        emblem(x+17,y+89,16,sea)
+        txt(mono,21,x+54,y+90,"S T A T I O N   0 9",sea)
+        for i,glyph in ipairs({"九","号","台"}) do
+            txt(bold,116,x-5+(i-1)*129,y+185,glyph,bright)
+        end
+        rect(x+2,y+265,12,4,gold);rect(x+21,y+265,12,4,gold);rect(x+40,y+265,34,4,gold)
+        line(x+89,y+267,x+width,y+267,edge)
+    elseif s.page=="confirm" then
+        start=409
+        txt(mono,20,x,y+201,"STATION 09    /    NEW VOYAGE",gold)
+        txt(bold,47,x,y+265,"重新启航？",bright)
+        txt(body,22,x,y+332,"新游戏会覆盖当前存档，无法撤销。",bright)
+    else
+        start=art and 226 or 254;step=art and 65 or 71
+        txt(mono,19,x,y+81,art and "STATION 09    /    CREW" or "STATION 09    /    REPLAY",sea)
+        txt(bold,54,x-3,y+143,art and "立绘鉴赏" or "重温剧情",bright)
+        if art then
+            txt(bold,25,hero,bottom-73,speech.text,bright,mid)
+        else
+            txt(body,18,x,y+192,"回看不会改变航程进度",gray)
+        end
+    end
+    for i,label in ipairs(s.rows) do
+        local cy=y+start+(i-1)*step
+        local selected=s.focus==i
+        local disabled=home and i==1 and not s.loaded
+        local fg=selected and black or disabled and color(133,155,161) or bright
+        if not disabled then T.region("row"..i,x+width/2,cy,width,step-2) end
+        if selected then
+            local accent=s.page=="confirm" and i==2 and gold or sea
+            rect(x,cy-step/2+4,width,step-8,accent)
+            line(x+width-31,cy-7,x+width-24,cy,black,2.4)
+            line(x+width-31,cy+7,x+width-24,cy,black,2.4)
+        else
+            line(x,cy+step/2-1,x+width,cy+step/2-1,edge)
+        end
+        txt(mono,17,x+19,cy+1,"0"..i,selected and black or disabled and gray or sea)
+        txt(bold,25,x+63,cy,label,fg)
+        local note
+        if home and i==1 then note=s.progress
+        elseif s.page=="story" then note=i==1 and "开场" or i==5 and "影片 · 闪光" or "通话" end
+        if note then txt(body,16,x+width-48,cy,note,selected and black or gray,right) end
+    end
+    if not T.active then
+        txt(body,16,x,y+655,art and "方向键   切换立绘          Esc   返回" or "方向键   选择          Enter   确认"..(home and "" or "          Esc   返回"),gray)
+    end
+    if home then
+        local endX=rightSide-64
+        for i=0,26 do
+            local v=2+math.abs(math.sin(i*5.1+W.t*2.2)*math.sin(i*.33-W.t))*12
+            rect(endX-334+i*5,bottom-62-v,2,v*2,sea)
+        end
+        txt(body,18,endX,bottom-62,"东海旧岸     /     2189 年",bright,right)
+    end
+end
 function U.draw(g)
     if not c then return end
     local w,h=graphics.width,graphics.height
@@ -575,6 +708,7 @@ function U.draw(g)
     local dpr=graphics:GetDPR()
     nvgBeginFrame(c,w/dpr,h/dpr,dpr);nvgSave(c);nvgScale(c,k/dpr,k/dpr)
     if g.hide then -- F3 is independent of the regular HUD.
+    elseif g.mode=="station" then station(g,w/k,h/k)
     elseif T.menu then menu(g,w/k,h/k)
     elseif g.mode=="photo" and T.active then lens(g.photo,w/k,h/k)
     elseif g.mode=="photo" then

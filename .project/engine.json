@@ -6,6 +6,8 @@
     "hdr_enabled": true
   },
   "shadows": {
+    "quality": "pcf_24bit",
+    "map_size": 2048,
     "temporal": {
       "enabled": true,
       "static_cache": true,
@@ -13,6 +15,30 @@
     },
     "cluster_local": {
       "enabled": true
+    }
+  },
+  "volumetric_fog": {
+    "froxel_enabled": true,
+    "quality": "ultra"
+  },
+  "platforms": {
+    "android": {
+      "graphics": {
+        "present_timestamps": true
+      },
+      "rendering": {
+        "max_short_side": 720
+      }
+    },
+    "ios": {
+      "rendering": {
+        "max_short_side": 720
+      }
+    },
+    "ohos": {
+      "rendering": {
+        "max_short_side": 720
+      }
     }
   }
 }

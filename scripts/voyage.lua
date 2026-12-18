@@ -14,6 +14,7 @@ local V=Vector3
 ---@field submix SoundSource
 ---@field fx SoundSource
 ---@field opening? TideKnock
+---@field station? TideStation
 ---@field awaitAnswer? boolean
 ---@field tuning? integer
 ---@field signalReady? boolean
@@ -50,7 +51,8 @@ function G:save()
     local f=File(self.path..".new",FILE_WRITE)
     if f and f:IsOpen() then
         f:WriteLine(cjson.encode(data));f:Close()
-        if not fileSystem:Rename(self.path..".new",self.path) then print("TIDE SAVE RENAME FAILED") end
+        if fileSystem:Rename(self.path..".new",self.path) then return true end
+        print("TIDE SAVE RENAME FAILED")
     else print("TIDE SAVE OPEN FAILED") end
 end
 function G:restore()

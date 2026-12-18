@@ -6,9 +6,12 @@ local T={mobile=mobile,active=mobile or input.touchEmulation,menu=false,hold=0.0
 local regions={}
 local fingers,pressed={},{}
 local mode,hidden,scale
+local knockStart
+local LONG_MS=350
 local dx,dy,zoom=0.0,0.0,0.0
 local function clear()
     fingers,pressed={},{}
+    knockStart,T.knockProgress=nil,nil
     T.hold,dx,dy,zoom=0,0,0,0
 end
 
@@ -92,6 +95,33 @@ function T.init()
 end
 
 function T.read(g,k,dt)
+    if g.mode=="knock" then
+        -- Only a new press counts. The player may still be braking on arrival.
+        k.pick=nil
+        if k.space then knockStart=Time:GetSystemTime() end
+        if knockStart then
+            local ms=(Time:GetSystemTime()-knockStart)&0xffffffff
+            T.knockProgress=math.min(1,ms/LONG_MS)
+            if ms>=LONG_MS or not k.brake then
+                k.pick=ms>=LONG_MS and 2 or 1
+                knockStart=nil
+            end
+        end
+        if not k.brake then T.knockProgress=nil end
+    end
+    if g.station and mode==g.mode and scale and g.mode=="station" then
+        local click=input:GetMouseButtonPress(MOUSEB_LEFT)
+        if click or k.dx~=0 or k.dy~=0 then
+            local p=input:GetMousePosition()
+            for _,r in ipairs(regions) do
+                if hit(r,p.x/scale,p.y/scale) then
+                    k.hover=r.key
+                    if click then k[r.key]=true end
+                    break
+                end
+            end
+        end
+    end
     if not T.active or mode~=g.mode then return k end
     if pressed.menu then
         T.menu=not T.menu;clear()

@@ -39,6 +39,8 @@ void fragment(){
     for(int i=0;i<6;i++){
         float f=float(i);
         float t=76.+f*(29.+f*14.);
+        // Banks are ordered by distance. Later weights are also zero.
+        if(distanceToSurface<=t*.68) break;
         vec3 p=CAMERA_POSITION_WORLD+v*t;
         vec2 coord=(p.xz-vec2(clock_s*1.47,clock_s*.32))*.0037;
         vec4 eddy=textureLod(drift_field,coord+vec2(p.y*.009,0.),3.);

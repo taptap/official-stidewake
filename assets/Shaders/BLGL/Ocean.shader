@@ -64,7 +64,10 @@ void vertex() {
     float dist = length(xz - CAMERA_POSITION_WORLD.xz);
     float fade = 1.0 - smoothstep(220.0, 900.0, dist);
     rest_position = vec3(xz.x, ocean_center.y, xz.y);
-    VERTEX = rest_position + water_wave_offset(rest_position) * fade;
+    VERTEX = rest_position;
+    if (fade > 0.0) {
+        VERTEX += water_wave_offset(rest_position) * fade;
+    }
     NORMAL = vec3(0.0, 1.0, 0.0);
     // The displaced chord follows the long swells, including horizontal chop.
     // Only the dense inner grid needs this second, metre-scale normal.
@@ -112,7 +115,7 @@ void fragment() {
     float foam=clamp((density+cover-1.0)*2.5+cover*cover*.6,0.0,1.0)*smoothstep(0.0,.05,cover);
     vec4 fine=texture(lace_map,ocean_xz*vec2(.469,.791)-vec2(.158,.103)*time_s);
     vec2 slope = (fine.rg - .5) * (.19 + .08 * rain) * micro * resolved;
-    if (rain > 0.001) {
+    if (rain > 0.001 && micro > 0.0) {
         vec2 g = ripple_gradient(ocean_xz * 1.7, time_s)
             + ripple_gradient(ocean_xz * 2.9 + vec2(3.1, 7.7), time_s * 1.13);
         slope += g * (0.15 * rain * micro * resolved);
@@ -131,15 +134,20 @@ void fragment() {
 
     vec2 offset = VERTEX.xz - vessel;
     float aft = -dot(offset,course);
-    float across = abs(dot(offset,vec2(course.y,-course.x)));
     float age = clamp((aft+3.0)/48.0, 0.0, 1.0);
-    float wisp = wave.x + VERTEX.y - ocean_center.y + 0.13*sin(aft*3.0-time_s*11.0);
-    float hollow = across - 1.8 - 0.245 * aft + wisp * (0.4+age*3.0);
-    float wash = exp(-abs(hollow)/(0.39+age*1.5)) * smoothstep(-3.0,1.0,aft);
-    float churn = exp(-abs(across-1.75-wisp*0.55)/(0.7+age*3.0)) * smoothstep(3.8,5.1,aft);
-    float fans=exp(-abs(across-2.13-.34*aft+(.5-spume.b)*1.8)/(.86+age*3.35))*smoothstep(-4.,1.5,aft);
-    float wake=clamp((wash*1.2+churn*1.64+fans*.8)*throttle*(1.0-age),0.0,1.0);
-    float trail=smoothstep(.45,1.39,wake*.93+lace.a*.59+detail.b*.31+spume.b*.53-.33)*min(1.,wake*3.8);
+    // Outside the wake all three lobes or their shared envelope are zero.
+    float wake=0.;
+    float trail=0.;
+    if(throttle>0. && aft>-4. && age<1.){
+        float across = abs(dot(offset,vec2(course.y,-course.x)));
+        float wisp = wave.x + VERTEX.y - ocean_center.y + 0.13*sin(aft*3.0-time_s*11.0);
+        float hollow = across - 1.8 - 0.245 * aft + wisp * (0.4+age*3.0);
+        float wash = exp(-abs(hollow)/(0.39+age*1.5)) * smoothstep(-3.0,1.0,aft);
+        float churn = exp(-abs(across-1.75-wisp*0.55)/(0.7+age*3.0)) * smoothstep(3.8,5.1,aft);
+        float fans=exp(-abs(across-2.13-.34*aft+(.5-spume.b)*1.8)/(.86+age*3.35))*smoothstep(-4.,1.5,aft);
+        wake=clamp((wash*1.2+churn*1.64+fans*.8)*throttle*(1.0-age),0.0,1.0);
+        trail=smoothstep(.45,1.39,wake*.93+lace.a*.59+detail.b*.31+spume.b*.53-.33)*min(1.,wake*3.8);
+    }
     n=normalize(n+vec3(lace.x-.5,.0,detail.y-.5)*wake*1.7);
     foam = max(foam,trail);
     // The pair of relief pipes on the broken aqueduct empty at fixed world positions.

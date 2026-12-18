@@ -12,6 +12,7 @@ local W=require("archipelago")
 local U=require("instruments")
 local G=require("voyage")
 local T=require("touch")
+local Station=require("station")
 local Perf=require("perf")
 ---@type TideVoyage, TideReview|nil
 local g,review
@@ -20,10 +21,13 @@ local function keys()
     local function held(k) return input:GetKeyDown(k) end
     local shift=held(KEY_SHIFT) or held(KEY_LSHIFT) or held(KEY_RSHIFT)
     local f3=tap(KEY_F3)
+    local space=tap(KEY_SPACE)
     local compare=shift and g.mode=="photo"
     return {reef=tap(KEY_U),lamp=tap(KEY_L),photo=tap(KEY_F1),setting=tap(KEY_F2),toggle=f3 and compare,stats=f3 and not compare,hour=tap(KEY_F4),weather=tap(KEY_F5),
         preset=tap(KEY_F6),native=tap(KEY_F7),rise=held(KEY_E),sink=held(KEY_Q),auto=tap(KEY_F9),still=tap(KEY_F8),story=tap(KEY_J),repeatTalk=tap(KEY_K),cancel=tap(KEY_B),dive=tap(KEY_F),deeper=held(KEY_C),reset=held(KEY_N),up=held(KEY_W),down=held(KEY_S),left=held(KEY_A),right=held(KEY_D),fast=shift,
-        brake=held(KEY_SPACE),skip=tap(KEY_SPACE) or tap(KEY_RETURN),scan=tap(KEY_Q),use=tap(KEY_E),
+        brake=held(KEY_SPACE),space=space,skip=space or tap(KEY_RETURN),scan=tap(KEY_Q),use=tap(KEY_E),
+        station=tap(KEY_ESCAPE),prev=tap(KEY_UP) or tap(KEY_LEFT) or tap(KEY_W) or tap(KEY_A),
+        next=tap(KEY_DOWN) or tap(KEY_RIGHT) or tap(KEY_S) or tap(KEY_D),
         hide=tap(KEY_H),map=tap(KEY_M),cycle=tap(KEY_TAB),home=tap(KEY_BACKSPACE),replay=tap(KEY_P),
         wheel=input.mouseMoveWheel,drag=input:GetMouseButtonDown(MOUSEB_RIGHT),dx=input.mouseMoveX,dy=input.mouseMoveY,
         pick=tap(KEY_1) and 1 or tap(KEY_2) and 2 or nil,third=tap(KEY_3)}
@@ -52,7 +56,7 @@ function Start()
         end
     end
     if not g.showOnly then
-        if review then g:start(true) else g:embark() end
+        if review then g:start(true) else Station.open(g) end
     end
     if review and review.mode=="-screen" then
         local sample=keys()
@@ -82,7 +86,11 @@ function TideUpdate(_,data)
         elseif g.mode=="dialogue" and not g.tuning and not g.opening then
             g.lineTime=math.max(g.lineTime,g.voice.timePosition-dt-.022)
         end
-        if not T.menu then g:step(dt,k) end
+        if g.station then Station.step(g,dt,k)
+        elseif k.station and g.mode=="play" and not g.showOnly then
+            T.menu=false
+            if g:save() then Station.open(g) else g:alert("存档失败，已保留当前航程") end
+        elseif not T.menu then g:step(dt,k) end
     end
     -- WaterWorld advances with the scene even when the photo controls pass dt=0.
     local advance=not T.menu and not (g.mode=="photo" and g.photo.still)
