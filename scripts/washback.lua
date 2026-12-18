@@ -6,6 +6,10 @@ local SIZE,STEP=16,3
 local originX,originZ=0,0
 ---@type Vector3[]
 local points={}
+---@type integer[]
+local slots={}
+---@type table<number,table<number,boolean>>
+local coast={}
 ---@type Material
 local shore
 ---@type ComputeDispatch|nil
@@ -15,8 +19,30 @@ local history,output
 ---@type number|nil
 local previous
 
+-- Swash belongs to static piers and towers. Keep every grid point their
+-- bounds can sample, including blade motion (1 m) and bilinear neighbours.
+---@param scene Scene
+local function mapCoast(scene)
+    coast={}
+    for _,model in ipairs(scene:GetComponents("StaticModel",true) --[[@as StaticModel[] ]]) do
+        for i=0,model:GetNumGeometries()-1 do
+            if model:GetMaterial(i)==shore then
+                local box=model:GetWorldBoundingBox()
+                local lo,hi=box.min,box.max
+                for z=math.floor((lo.z-1)/STEP),math.ceil((hi.z+1)/STEP) do
+                    local row=coast[z] or {}
+                    coast[z]=row
+                    for x=math.floor((lo.x-1)/STEP),math.ceil((hi.x+1)/STEP) do row[x]=true end
+                end
+                break
+            end
+        end
+    end
+end
+
+---@param scene Scene
 ---@param material Material
-function Wash.create(material)
+function Wash.create(scene,material)
     shore=material
     pass,previous=nil,nil
     if Ocean.compact then return end
@@ -24,7 +50,7 @@ function Wash.create(material)
     if cs:SetShader("Shaders/BLGL/WashbackCS.shader") then
         history=cs:CreateImage2D("result",SIZE,SIZE)
         output=cs:CreateImage2D("result",SIZE,SIZE)
-        if history and output then pass=cs; return end
+        if history and output then mapCoast(scene);pass=cs; return end
     end
     print("[Tidewake] Static tide mark: "..cs:GetLastError())
 end
@@ -36,16 +62,29 @@ local function advance(cs,eye)
     local dt=previous and Ocean.time-previous or 0.
     if previous and dt>=0 and dt<1/15 and x==originX and z==originZ then return true end
     if not previous or x~=originX or z~=originZ then
+        points,slots={},{}
         for i=0,SIZE*SIZE-1 do
-            points[i+1]=Vector3((x+i%SIZE)*STEP,0,(z+i//SIZE)*STEP)
+            local gx,gz=x+i%SIZE,z+i//SIZE
+            if coast[gz] and coast[gz][gx] then
+                points[#points+1]=Vector3(gx*STEP,0,gz*STEP)
+                slots[#points]=i
+            end
         end
     end
     local data=VectorBuffer()
-    for _,s in ipairs(Ocean.world:SampleSurfaces(points,Ocean.time)) do
-        data:WriteFloat(s:IsValid() and s.position.y or 0)
+    local samples=#points>0 and Ocean.world:SampleSurfaces(points,Ocean.time) or {}
+    local j=1
+    for i=0,SIZE*SIZE-1 do
+        if slots[j]==i then
+            local s=samples[j]
+            data:WriteFloat(s:IsValid() and s.position.y or 0)
+            j=j+1
+        else
+            data:WriteFloat(0)
+        end
     end
     if dt<0 or dt>.25 then dt=0. end
-    if not (cs:CreateBuffer("levels",#points,data)
+    if not (cs:CreateBuffer("levels",SIZE*SIZE,data)
         and cs:SetTexture("history",history) and cs:SetImage("result",output)
         and cs:SetShaderParameter("shift",Vector2(x-originX,z-originZ))
         and cs:SetShaderParameter("elapsed",dt) and cs:DispatchThreads(SIZE,SIZE)

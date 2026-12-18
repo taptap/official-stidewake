@@ -238,7 +238,7 @@ function W.create()
     for i=1,32 do W.gulls[i]=model("Gull",0,0,0,1.18) end
     O.Create(scene)
     for i,key in ipairs(C.Halo --[[@as string[] ]]) do
-        if key=="swash" then Wash.create(halo:GetComponent("StaticModel"):GetMaterial(i-1)) end
+        if key=="swash" then Wash.create(scene,halo:GetComponent("StaticModel"):GetMaterial(i-1)) end
     end
     W.cam=scene:CreateChild("Director");W.eye=W.cam:CreateComponent("Camera")
     require("marine").cameraFX(W)
