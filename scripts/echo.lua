@@ -245,7 +245,7 @@ function E.frame(g,dt,k)
         if finish or t+1e-6>=show.duration then
             E.exit(g)
             if g.track==1 and g.chapter==1 and show.beats then
-                g:alert(require("touch").active and "靠近听音浮标，减速后点「回敲」" or "靠近听音浮标，空格减速，按 E 回敲",6)
+                g:alert("让姐姐知道你来了。靠近浮标，空格减速，按 E 回敲",6,"让姐姐知道你来了。靠近浮标，减速后点「回敲」")
             elseif g.chapter==6 and g.seed==0 then g.mode="seed"
             elseif g.seed>0 and g.episode>4 and not k.skip then
                 g.mode="epilogue";g.after=max(0,t-show.duration);g.hide=false

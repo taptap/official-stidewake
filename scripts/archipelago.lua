@@ -12,6 +12,7 @@ local O=require("ocean")
 local Wash=require("washback")
 local V=Vector3
 ---@class TideWorld
+---@field viewport Viewport
 ---@field veil Node
 ---@field screen Node
 ---@field sunshafts Material
@@ -241,9 +242,9 @@ function W.create()
     W.dof=W.cam:CreateComponent("DepthOfField")
     W.dof.quality=DOF_QUALITY_HIGH;W.dof.maxBlur=3.4
     W.dof.bokehBrightness=.28;W.dof.farBlurScale=.48;W.dof.enabled=false
-    local viewport=Viewport:new(scene,W.eye)
-    A.ConfigureLens(viewport)
-    renderer:SetViewport(0,viewport)
+    W.viewport=Viewport:new(scene,W.eye)
+    A.ConfigureLens(W.viewport)
+    renderer:SetViewport(0,W.viewport)
     require("cast").create(W)
 end
 function W.tick(dt,g)
