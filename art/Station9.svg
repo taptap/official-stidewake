@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="690" viewBox="0 0 520 230">
+  <title>九号台 · 风起旧岸</title>
+  <defs>
+    <linearGradient id="ink" x2=".21" y2="1">
+      <stop stop-color="#fffaf0"/><stop offset=".64" stop-color="#f4f3e9"/><stop offset="1" stop-color="#c5d8d5"/>
+    </linearGradient>
+    <linearGradient id="cinnabar" x2="0" y2="1">
+      <stop stop-color="#df925c"/><stop offset=".45" stop-color="#bf6041"/><stop offset="1" stop-color="#9d4d38"/>
+    </linearGradient>
+    <filter id="fibres" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".37 .62" numOctaves="3" seed="73" result="f"/>
+      <feDisplacementMap in="SourceGraphic" in2="f" scale="3.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <mask id="tide">
+      <rect width="520" height="230" fill="white"/>
+      <path fill="black" d="M360 106l135-7-66 6 70 1-115 3 93 3-12 3-132-3Z M331 121l134-3-20 3 22 3-136 1Z M331 135l150-6v24H331Z"/>
+    </mask>
+  </defs>
+  <g filter="url(#fibres)">
+    <circle cx="416" cy="75" r="63" fill="url(#cinnabar)" mask="url(#tide)"/>
+    <g fill="url(#ink)" fill-rule="evenodd">
+      <!-- 九 -->
+      <path d="M99 24Q116 21 137 34L132 40Q118 151 37 202L49 189L20 207Q87 142 103 49L100 52L103 34Z
+               M105 60Q97 121 49 176Q93 118 105 60Z M120 42L119 65L127 37Z"/>
+      <path d="M38 86Q43 91 57 89L142 71L155 61Q170 65 181 79L172 88Q145 143 147 163Q153 175 180 165L202 132L197 158L204 152L207 175Q198 189 154 189Q122 188 120 169Q117 155 139 92L57 112L48 108Z
+               M144 97L128 139L137 109Z M143 179Q158 183 191 175Q173 185 143 179Z"/>
+      <path d="M32 83L113 74L57 85Z M43 115L95 105L54 116Z M122 176Q136 202 212 183Q137 212 122 176Z M14 220Q42 204 74 169Q54 198 14 220Z"/>
+      <!-- 号 -->
+      <path d="M213 41L236 44L282 36L292 29L311 40L306 46L295 76L273 82L274 76L239 83L238 88L219 93Z
+               M238 56L239 73L276 66L281 48Z"/>
+      <path d="M184 108L279 92L314 82L329 90L325 96L271 103L190 123L194 119L181 120Z"/>
+      <path d="M227 107L254 104L242 125L282 117L294 110L315 122L308 129Q294 166 265 190Q257 198 249 196L230 174L254 176Q276 156 282 132L233 142L225 149L210 141Z
+               M298 133L288 155L301 137Z"/>
+      <path d="M180 125L218 118L190 126Z M255 36L279 30L245 34Z M241 145L265 138L252 143Z M269 194Q287 174 299 151L292 171Z"/>
+      <!-- 台 -->
+      <g transform="translate(9)">
+      <path d="M386 28Q397 26 414 40L368 84L441 74L448 83L342 104L331 87Q348 84 380 42Z
+               M363 74L386 47L372 66Z"/>
+      <path d="M413 51Q461 59 466 83L459 94L448 95Q429 65 413 51Z M450 62Q465 71 470 84L463 70Z"/>
+      <path d="M341 111L363 115L417 104L429 95L450 107L442 114L431 163L407 173L409 160L360 169L357 178L336 183Z
+               M364 126L360 157L411 146L417 117Z M344 146L342 170L347 141Z"/>
+      <path d="M322 185Q410 163 474 165L439 168L464 171Q398 168 322 185Z M349 189L424 177L401 182Z"/>
+      </g>
+    </g>
+  </g>
+  <g fill="#f4f3e9">
+    <path d="M442 38Q456 33 467 37Q476 20 509 21Q482 27 469 45Q456 37 442 38Z M469 58Q476 55 482 56Q491 46 506 49Q492 50 483 61Q477 58 469 58Z M308 30Q318 30 323 34Q328 26 341 23Q328 30 324 39Z"/>
+    <path d="M22 98l8-5 4 5-7 4z M32 112l5-2 2 6-6 1z M116 159l7-12-3 11z M175 57l9-4-4 5z M282 184l10-10-6 11z M326 174l5-5-2 6z"/>
+    <circle cx="75" cy="61" r="2.1"/><circle cx="69" cy="65" r="1.2"/><circle cx="306" cy="146" r="2"/><circle cx="36" cy="87" r="1"/>
+  </g>
+</svg>

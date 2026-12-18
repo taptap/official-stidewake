@@ -261,7 +261,11 @@ function R:echo(g,dt)
             return
         elseif i==17 then
             self:capture("answer")
-            g:step(dt,{answer=true});assert(not g.awaitAnswer)
+            g.logStart=Time:GetSystemTime()-5000
+            g:step(dt,{answer=true})
+            assert(not g.awaitAnswer and g.lineTime==0 and not g.voice.playing)
+            g.logStart=Time:GetSystemTime()-6000
+            g:step(dt,{})
             return
         end
         local root=require("cast").root
@@ -290,7 +294,8 @@ function R:echo(g,dt)
         f:WriteLine(cjson.encode({v=1,x=0,z=0,yaw=0,hull=100,water=100,charge=100,parts=0,found=1,looted=0,ending=0,clock=0,upgrade=0,target=2}))
         f:Close();g:embark();assert(g.mode=="play" and g.count==1 and g.track==0 and g.chapter==0)
         print("TIDE v1 upgrade",g.count)
-        g:step(.02,{story=true});assert(g.mode=="dialogue" and (g.opening or g.voice.playing));self.flags={}
+        g:step(.02,{story=true});assert(g.mode=="dialogue" and (g.opening or g.tuning) and not g.voice.playing)
+        g.logStart=Time:GetSystemTime()-6000;self.flags={}
         return
     end
     if i>2050 then error("timeout "..g.chapter.." "..g.mode.." "..g.x.." "..g.z) end

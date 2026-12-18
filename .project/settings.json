@@ -2,7 +2,7 @@
   "$schema": "../schemas/settings.schema.json",
   "sources": {
     "engine": {
-      "tag": "latest"
+      "version": "1.43.0"
     },
     "engine-res": {
       "tag": "latest"

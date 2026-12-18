@@ -92,6 +92,11 @@ function TideUpdate(_,data)
             if g:save() then Station.open(g) else g:alert("存档失败，已保留当前航程") end
         elseif not T.menu then g:step(dt,k) end
     end
+    if g.mode=="station" then
+        previous=nil
+        if started then Perf.endUpdate(started) end
+        return
+    end
     -- WaterWorld advances with the scene even when the photo controls pass dt=0.
     local advance=not T.menu and not (g.mode=="photo" and g.photo.still)
     if W.scene:IsUpdateEnabled()~=advance then W.scene:SetUpdateEnabled(advance) end

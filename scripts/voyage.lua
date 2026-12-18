@@ -16,10 +16,12 @@ local V=Vector3
 ---@field opening? TideKnock
 ---@field station? TideStation
 ---@field awaitAnswer? boolean
+---@field logStart? integer
 ---@field tuning? integer
 ---@field signalReady? boolean
 ---@field lineTime number
 ---@field cue? TideRadio
+---@field touchMsg? string
 ---@field calls (TideRadio|TideScene)[]
 ---@field panel? {row: integer, speaker: string, line: string, level: number, fade: number, capturing: boolean}
 ---@field photo? {index: integer, still: boolean}
@@ -68,8 +70,9 @@ function G:restore()
     for _,k in ipairs(fields) do self[k]=s[k] end
     return true
 end
-function G:alert(msg,duration)
-    self.msg=msg;self.msgTime=duration or 3.4
+function G:alert(msg,duration,touchMsg)
+    self.msg,self.touchMsg=msg,touchMsg
+    self.msgTime=duration or 3.4
 end
 function G:radio(i)
     self.cue=nil
@@ -140,7 +143,8 @@ function G:start(playFilm)
         play(self.music,"Deep",.42,true)
         local loaded=self:restore()
         for i,b in ipairs(W.loot) do b.node.enabled=(self.looted & (1<<(i-1)))==0 end
-        self:alert(loaded and "已接续上次航程" or (require("touch").active and "靠近青色信标，减速后点「接入」" or "九号台  /  靠近青色信标，减速后按 E 接收"),6)
+        if loaded then self:alert("已接续上次航程",6)
+        else self:alert("九号台  /  靠近青色信标，减速后按 E 接收",6,"靠近青色信标，减速后点「接入」") end
         self:guide()
         if self.chapter==6 and self.seed==0 then self.mode="seed" end
         if self.track==1 and (self.chapter==4 or self.chapter==5) then self.zoom=26 end

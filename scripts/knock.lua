@@ -312,7 +312,7 @@ local function pose(f,g,dt)
     W.veil.enabled=false
 end
 
-function stage:step(dt)
+function stage:step(dt,waiting)
     local g=self.game
     -- Warm the harbour and both close-ups behind the connection screen. The
     -- first material compilation must not consume the first two knocks.
@@ -323,7 +323,7 @@ function stage:step(dt)
         else pose(self.warmup<=8 and 70 or 0,g,0) end
         return
     end
-    if g.awaitAnswer then return end
+    if waiting then return end
     if not self.started then
         self.started=true;g.voice:Play(self.clip,0,.94)
     else
@@ -370,15 +370,21 @@ function stage:draw(vg,w,h)
     local scale=min(w/1280,h/720)
     local x,y=(w-1280*scale)/2,(h-720*scale)/2
     nvgSave(vg);nvgTranslate(vg,x,y);nvgScale(vg,scale,scale)
-    if f<58 then bubbles(vg,640,f) end
-    local line=(f>=32 and f<58 and '听得到不？') or (f>=73 and f<116 and '姐？是你嗦？')
-    nvgBeginPath(vg);nvgRect(vg,0,532,1280,188)
-    nvgFillPaint(vg,nvgLinearGradient(vg,0,532,0,720,nvgRGBA(2,8,16,0),nvgRGBA(2,8,16,112)));nvgFill(vg)
-    if line then
-        nvgFontFace(vg,'Tide Heading');nvgFontSize(vg,30);nvgTextAlign(vg,NVG_ALIGN_CENTER|NVG_ALIGN_MIDDLE)
-        nvgFillColor(vg,nvgRGBA(0,4,10,212));nvgFontBlur(vg,3);nvgText(vg,640,648,line,nil)
-        nvgFontBlur(vg,0);nvgFillColor(vg,nvgRGBA(254,249,235,255));nvgText(vg,640,646,line,nil)
-    end
+    local underwater=f<58
+    if underwater then bubbles(vg,640,f) end
+    nvgBeginPath(vg);nvgRect(vg,0,455,1280,265)
+    nvgFillPaint(vg,nvgLinearGradient(vg,0,455,0,692,nvgRGBA(9,10,23,0),nvgRGBA(9,10,23,229)));nvgFill(vg)
+    local accent=underwater and nvgRGBA(255,194,108,255) or nvgRGBA(149,222,231,255)
+    nvgBeginPath(vg);nvgRect(vg,442,596,79,1);nvgRect(vg,759,596,79,1)
+    nvgRect(vg,620,686,6,3);nvgRect(vg,631,686,6,3);nvgRect(vg,642,686,18,3)
+    nvgFillColor(vg,accent);nvgFill(vg)
+    nvgFontFace(vg,'Tide Heading');nvgTextAlign(vg,NVG_ALIGN_CENTER|NVG_ALIGN_MIDDLE)
+    nvgFontSize(vg,19)
+    nvgText(vg,640,596,underwater and '乔岚    /    水下救生舱' or '林澈    /    海燕号',nil)
+    local line=underwater and '海燕号，听得到不？我出不去了！' or '两短一长……姐！是你！'
+    nvgFontSize(vg,30)
+    nvgFillColor(vg,nvgRGBA(0,4,10,212));nvgFontBlur(vg,3);nvgText(vg,640,648,line,nil)
+    nvgFontBlur(vg,0);nvgFillColor(vg,nvgRGBA(254,249,235,255));nvgText(vg,640,646,line,nil)
     nvgRestore(vg)
     if x<=0 and y<=0 then return end
     nvgBeginPath(vg)

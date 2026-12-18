@@ -6,11 +6,13 @@ local T={mobile=mobile,active=mobile or input.touchEmulation,menu=false,hold=0.0
 local regions={}
 local fingers,pressed={},{}
 local mode,hidden,scale
+local cursorX,cursorY
 local knockStart
 local LONG_MS=350
 local dx,dy,zoom=0.0,0.0,0.0
 local function clear()
     fingers,pressed={},{}
+    cursorX,cursorY=nil,nil
     knockStart,T.knockProgress=nil,nil
     T.hold,dx,dy,zoom=0,0,0,0
 end
@@ -111,8 +113,11 @@ function T.read(g,k,dt)
     end
     if g.station and mode==g.mode and scale and g.mode=="station" then
         local click=input:GetMouseButtonPress(MOUSEB_LEFT)
-        if click or k.dx~=0 or k.dy~=0 then
-            local p=input:GetMousePosition()
+        -- Web can move the visible cursor without reporting a relative mouse delta.
+        local p=input:GetMousePosition()
+        local moved=cursorX and (cursorX~=p.x or cursorY~=p.y)
+        cursorX,cursorY=p.x,p.y
+        if click or moved then
             for _,r in ipairs(regions) do
                 if hit(r,p.x/scale,p.y/scale) then
                     k.hover=r.key
