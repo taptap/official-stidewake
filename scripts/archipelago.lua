@@ -80,11 +80,6 @@ local function light(parent,x,y,z,color,range,power)
 end
 function W.create()
     math.randomseed(722)
-    renderer:SetHDRRendering(true)
-    renderer:SetShadowQuality(SHADOWQUALITY_PCF_24BIT)
-    renderer:SetShadowMapSize(2048)
-    renderer:SetVolumetricFogFroxelEnabled(true)
-    renderer:SetVolumetricFogQuality(VOLUMETRIC_FOG_QUALITY_ULTRA)
     local scene=Scene();W.scene=scene
     scene:CreateComponent("Octree")
     A.tod=17.51;A.autoWeather=false;A.timeRunning=false
