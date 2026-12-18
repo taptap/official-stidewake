@@ -21,7 +21,7 @@ local V=Vector3
 ---@field cue? TideRadio
 ---@field calls (TideRadio|TideScene)[]
 ---@field panel? {row: integer, speaker: string, line: string, level: number, fade: number, capturing: boolean}
----@field photo? {index: integer}
+---@field photo? {index: integer, still: boolean}
 local G={}; G.__index=G
 local sin,cos,rad,abs,min,max=math.sin,math.cos,math.rad,math.abs,math.min,math.max
 local function clamp(v,lo,hi) return min(hi,max(lo,v)) end

@@ -6,7 +6,8 @@ uniform sampler2D bed : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sediment : filter_linear_mipmap, repeat_enable;
 uniform sampler2D fouling : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sheet : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D film_map : filter_linear, repeat_enable;
+uniform sampler2D film_map : filter_linear, repeat_disable;
+uniform vec4 patch_uv=vec4(0.);
 // Sea time, rain, daylight, source (FFT, still, or compact swell).
 uniform vec4 surf=vec4(0.);
 uniform vec4 wave0=vec4(0.);
@@ -18,6 +19,14 @@ uniform vec4 wave5=vec4(0.);
 uniform vec4 wave6=vec4(0.);
 uniform vec4 wave7=vec4(0.);
 varying vec4 shore;
+
+vec4 film_at(vec2 p){
+    vec2 uv=p*patch_uv.z+patch_uv.xy;
+    vec2 edge=abs(uv-.5);
+    vec4 water=textureLod(film_map,uv,0.);
+    water.x+=water.w*patch_uv.w;
+    return water*(1.-smoothstep(.35,.47,max(edge.x,edge.y)));
+}
 
 vec3 swell(vec2 p,vec4 w){
     float phase=dot(p,w.xy)+w.z;
@@ -31,7 +40,7 @@ void vertex(){
     float band=floor(UV.y+.012);
     bool blade=band==4. || band==6.;
     if(surf.w>.5 && blade){
-        shore=textureLod(film_map,p/128.+vec2(.5/256.),0.);
+        shore=film_at(p);
     }else if(surf.w<-.5 && length(CAMERA_POSITION_WORLD-VERTEX)<110.){
         vec3 s=swell(p,wave0)+swell(p,wave1)+swell(p,wave2)+swell(p,wave3)
               +swell(p,wave4)+swell(p,wave5)+swell(p,wave6)+swell(p,wave7);
@@ -196,7 +205,7 @@ void fragment(){
     float nearShore=abs(surf.w)*(1.-smoothstep(38.,97.,distanceEye));
     // Sample at the pixel, not the corners of long corrosion panels.
     vec4 water=shore;
-    if(surf.w>.5)water=textureLod(film_map,VERTEX.xz/128.+vec2(.5/256.),0.);
+    if(surf.w>.5)water=film_at(VERTEX.xz);
     float wet=nearShore*(1.-smoothstep(.02,.41,mark-water.z));
     float film=nearShore*(1.-smoothstep(-.055,.117,mark-water.y));
     float edge=4.*film*(1.-film);

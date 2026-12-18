@@ -1,80 +1,21 @@
--- GPU FFT ocean (Tessendorf): spectrum evolution, 2x8 Stockham inverse FFT
--- stages, displacement/normal resolve, then a deferred PBR surface.
--- Pipeline adapted from Tests/SurfaceShader/fixtures/surface_shader_compute_ocean.
+-- The engine owns the four FFT bands, their clock, motion vectors and waterline.
+-- Only the low-end PBR material needs our analytic swell.
 local spectrum = require("spectrum")
+local Ocean = {compact=false, time=0.0, heightScale=0.0}
 
-local Ocean = {}
-
-local N, LENGTH = 256, 128
-local SEA_LEVEL = 0.0
-
-local pipeline = {}
+---@type FFTWaterSurface|nil
+local waves
 ---@type Material
 local material
 ---@type StaticModel
 local surface
-Ocean.heightScale = 0.6
-Ocean.choppiness = 1.1
-Ocean.compact = false
-
-local function check(pass, ok)
-    if not ok then error(pass:GetLastError()) end
-end
-
-local function createPass(name)
-    local pass = ComputeDispatch:new()
-    check(pass, pass:SetShader("Shaders/BLGL/" .. name .. ".shader"))
-    return pass
-end
-
-local function createPipeline()
-    local initial = spectrum.create(N, LENGTH, { windSpeed = 11.0, windDir = Vector2(1.0, 0.45) })
-    pipeline.spectrum = createPass("OceanSpectrumCS")
-    assert(pipeline.spectrum:CreateBuffer("initial_spectrum", N * N, initial), pipeline.spectrum:GetLastError())
-    local hx = assert(pipeline.spectrum:CreateBuffer("height_dx", N * N), pipeline.spectrum:GetLastError())
-    local z = assert(pipeline.spectrum:CreateBuffer("dz", N * N), pipeline.spectrum:GetLastError())
-
-    -- OceanFftCS completes all eight stages in one group per 256-point line.
-    -- The column pass can reuse the spectrum buffers after the rows finish.
-    local rows = createPass("OceanFftCS")
-    check(rows, rows:SetBuffer("source_hx", hx))
-    check(rows, rows:SetBuffer("source_z", z))
-    local rowHx = assert(rows:CreateBuffer("target_hx", N * N), rows:GetLastError())
-    local rowZ = assert(rows:CreateBuffer("target_z", N * N), rows:GetLastError())
-    pipeline.rows = rows
-    local columns = createPass("OceanFftCS")
-    check(columns, columns:SetShaderParameter("vertical", true))
-    check(columns, columns:SetBuffer("source_hx", rowHx))
-    check(columns, columns:SetBuffer("source_z", rowZ))
-    check(columns, columns:SetBuffer("target_hx", hx))
-    check(columns, columns:SetBuffer("target_z", z))
-    pipeline.columns = columns
-
-    local rs = createPass("OceanResolveCS")
-    check(rs, rs:SetBuffer("spatial_hx", hx))
-    check(rs, rs:SetBuffer("spatial_z", z))
-    pipeline.resolve = rs
-    pipeline.displacement = rs:CreateImage2D("displacement_map", N, N*2)
-    pipeline.previous = rs:CreateImage2D("displacement_map", N, N*2)
-    assert(pipeline.displacement and pipeline.previous, rs:GetLastError())
-end
-
-local function dispatch(time)
-    local sp = pipeline.spectrum
-    check(sp, sp:SetShaderParameter("elapsed", time))
-    check(sp, sp:DispatchThreads(N, N))
-    check(pipeline.rows, pipeline.rows:DispatchGroups(N))
-    check(pipeline.columns, pipeline.columns:DispatchGroups(N))
-    local rs = pipeline.resolve
-    pipeline.previous,pipeline.displacement=pipeline.displacement,pipeline.previous
-    check(rs,rs:SetImage("displacement_map",pipeline.displacement,0))
-    check(rs, rs:SetShaderParameter("choppiness", Ocean.choppiness))
-    check(rs, rs:SetShaderParameter("height_scale", Ocean.heightScale))
-    check(rs, rs:DispatchThreads(N, N))
-end
+---@type Vector3|nil
+local lastEye
+local lastTime = 0.0
+local MAX_ENERGY = 2.25
 
 ---@param node Node
-local function createSurface(node,kind,segments)
+local function createSurface(node,kind,segments,reach)
     local xml=assert(cache:GetResource("XMLFile","Prefabs/"..kind..".xml"))
     local raw=xml:ToString("")
     local uri=raw:match('Material;(uuid://[^"]+)')
@@ -87,9 +28,8 @@ local function createSurface(node,kind,segments)
     local prefab=Node()
     assert(prefab:LoadXML(xml:GetRoot()))
     surface=node:CloneComponent(prefab:GetComponent("StaticModel")) --[[@as StaticModel]]
-    -- The prefab defines the material; subdivide its plane for vertex displacement.
     local model = PlaneGeometry(1, 1, segments, segments):ToModel()
-    model.boundingBox = BoundingBox(Vector3(-5000, -20, -5000), Vector3(5000, 20, 5000))
+    model.boundingBox = BoundingBox(Vector3(-5000, -reach, -5000), Vector3(5000, reach, 5000))
     surface.model = model
     material=assert(surface:GetMaterial(0),kind)
     surface.castShadows = false
@@ -98,35 +38,26 @@ end
 
 local function compact(reason)
     print("[Tidewake] PBR swell: "..tostring(reason))
-    if surface then surface:Remove() end
-    pipeline={}
+    local node=Ocean.body.node
+    if waves then
+        node:RemoveComponent(waves)
+        waves=nil
+        surface:Remove()
+        Ocean.body:ClearGround()
+    end
     Ocean.compact=true
+    node:CreateComponent("PlaneWaterSurface"):SetHeight(0)
     spectrum.swell()
     -- Stay below the 16-bit index limit on older phones.
-    createSurface(Ocean.body.node,"Swell",224)
-end
-
-local function startFFT()
-    createPipeline()
-    dispatch(0)
-    createSurface(Ocean.body.node,"Ocean",512)
-    dispatch(0)
-    material:SetSurfaceTexture("displacement_map",pipeline.displacement)
-    material:SetSurfaceTexture("last_map",pipeline.previous)
-end
-
-local failed=false
-function TideComputeFailed()
-    if not engine.exiting then failed=true end
+    createSurface(node,"Swell",224,10)
 end
 
 function Ocean.Create(scene)
+    lastEye,waves=nil,nil
+    Ocean.compact=false
+    Ocean.world=scene:GetWaterWorld()
     local node=scene:CreateChild("Ocean")
     local body=node:CreateComponent("WaterBody")
-    body:SetBounds(Vector3(-1500,-65,-1500),Vector3(1500,10,1700))
-    -- Mean water level for the nautical chart (GPU surface performs wave queries).
-    node:CreateComponent("PlaneWaterSurface"):SetHeight(0)
-    Ocean.world=scene:GetWaterWorld()
     body:SetPriority(2)
     body:SetMediumEnabled(true)
     body:SetMediumAbsorption(Vector3(.031,.01,.005))
@@ -141,48 +72,101 @@ function Ocean.Create(scene)
     underwater:SetShaderParameter("UnderwaterFog",Variant(Vector4(150,.026,.18,.002)))
     body:SetUnderwaterMaterial(underwater)
     Ocean.body=body
-    if require("touch").mobile or not ComputeDispatch or not graphics:GetComputeShaderSupport() then
+    if require("touch").mobile or not graphics:GetComputeShaderSupport() then
+        body:SetBounds(Vector3(-1500,-65,-1500),Vector3(1500,10,1700))
         compact(GetNativePlatform())
-    else
-        SubscribeToEvent("ComputeDispatchFailed", "TideComputeFailed")
-        local ok,reason=pcall(startFFT)
-        if not ok then compact(reason) end
+        return
     end
+
+    local fft=node:CreateComponent("FFTWaterSurface")
+    waves=fft
+    fft:SetHeight(0)
+    fft:SetPatchLength(512)
+    fft:SetWindSpeed(9)
+    fft:SetWindAngle(66) -- toward +X, +Z, matching the rain and foam drift
+    fft:SetFetch(34)
+    fft:SetSwell(.035)
+    fft:SetSeed(7183)
+    fft:SetChoppiness(1.25)
+    fft:SetEnergyScale(MAX_ENERGY)
+    local reach=fft:GetDisplacementBound()+.5
+    body:SetBounds(Vector3(-1500,-65,-1500),Vector3(1500,reach,1700))
+    -- Use a uniform 40 m shelf as the attenuation reference. Changing spectral
+    -- energy on every weather tick rebuilds all bands and resets foam history.
+    body:SetGroundHeights(Rect(Vector2(-1500,-1500),Vector2(1500,1700)),2,2,{-40,-40,-40,-40})
+    createSurface(node,"Ocean",512,reach)
 end
 
---- Advance the simulation and push per-frame material state.
--- @param time   simulation time in seconds
--- @param camPos camera world position (grid follows it)
--- @param params table of material uniforms (Variant-ready values)
+---@param time number
+---@param camPos Vector3
+---@param params table
 function Ocean.Update(time, camPos, params)
-    Ocean.caustic:SetShaderParameter("clock_s",Variant(time))
-    if not Ocean.compact then
-        local state=renderer:GetViewport(0):GetWaterState()
-        if failed or (state and not state:IsSupported()) then
-            compact(failed and "ComputeDispatchFailed" or state:GetLastError())
-        else
-            local ok,reason=pcall(dispatch,time)
-            if not ok then compact(reason) end
-        end
-    end
-    if Ocean.compact then
+    local state=renderer:GetViewport(0):GetWaterState()
+    if waves and state and not state:IsSupported() then compact(state:GetLastError()) end
+    if waves then
+        local energy=Ocean.heightScale==0 and 0 or MAX_ENERGY
+        if waves:GetEnergyScale()~=energy then waves:SetEnergyScale(energy) end
+        -- Invert 1-exp(-2*depth/attenuation) for the desired wave-height ratio.
+        local ratio=Ocean.heightScale/1.23
+        waves:SetWaveAttenuationDepth(ratio>0 and ratio<1 and -80/math.log(1-ratio) or 0)
+        time=Ocean.world:GetTime()
+    else
         for i,w in ipairs(spectrum.waves) do
             material:SetShaderParameter("wave"..(i-1),Variant(Vector4(w[1],w[2],(w[3]*time+w[4])%(2*math.pi),w[5]*Ocean.heightScale)))
         end
-    else
-        material:SetSurfaceTexture("displacement_map", pipeline.displacement)
-        material:SetSurfaceTexture("last_map", pipeline.previous)
     end
-    -- Snap to the finest grid spacing so near vertices stay on the same texels.
-    local step = LENGTH / N
-    local cx = math.floor(camPos.x / step + 0.5) * step
-    local cz = math.floor(camPos.z / step + 0.5) * step
-    material:SetShaderParameter("ocean_center", Variant(Vector3(cx, SEA_LEVEL, cz)))
+    Ocean.time=time
+    Ocean.caustic:SetShaderParameter("clock_s",Variant(time))
+    -- Filter over camera travel, not boat speed: a stationary photo of a
+    -- moving boat should retain the fine ripples.
+    local travel = 0.0
+    local dt = time - lastTime
+    if lastEye and dt > 0 and dt <= .1 then
+        local distance = (camPos - lastEye):Length()
+        if distance < 5 then travel = math.min(.25, distance / (90 * dt)) end
+    end
+    lastEye, lastTime = camPos, time
+    material:SetShaderParameter("shutter_travel", Variant(travel))
+    local cx = math.floor(camPos.x*2+.5)*.5
+    local cz = math.floor(camPos.z*2+.5)*.5
+    material:SetShaderParameter("ocean_center", Variant(Vector3(cx,0,cz)))
     material:SetShaderParameter("time_s", Variant(time))
     for name, value in pairs(params) do
         material:SetShaderParameter(name, Variant(value))
     end
 end
 
-Ocean.SEA_LEVEL = SEA_LEVEL
+function Ocean.height(x,z)
+    if Ocean.compact then return spectrum.height(x,z,Ocean.time,Ocean.heightScale) end
+    local sample=Ocean.world:SampleSurface(Vector3(x,0,z),Ocean.time)
+    return sample:IsValid() and sample.position.y or 0
+end
+
+-- Cross-section in boat space: the keel carries twice the weight of a chine.
+function Ocean.section(x,z,fx,fz,halfBeam)
+    local dx,dz=fz*halfBeam,-fx*halfBeam
+    local left,right=Ocean.height(x-dx,z-dz),Ocean.height(x+dx,z+dz)
+    return (left+2*Ocean.height(x,z)+right)/4,(right-left)/(2*halfBeam)
+end
+
+function Ocean.hull(x,z,fx,fz)
+    if Ocean.compact then
+        local h,dx,dz=spectrum.sample(x,z,Ocean.time,Ocean.heightScale)
+        return h,dx*fx+dz*fz,dx*fz-dz*fx
+    end
+    -- Fit a plane over the waterline, tapering the ends. Spatial averaging
+    -- rejects short waves without adding time lag at speed or on camera cuts.
+    local h,pitch,roll=0.0,0.0,0.0
+    local spacing=1.3
+    for i=-3,3 do
+        local along=i*spacing
+        local y,slope=Ocean.section(x+fx*along,z+fz*along,fx,fz,1.55)
+        local weight=4-math.abs(i)
+        h=h+weight*y
+        pitch=pitch+weight*i*y
+        roll=roll+weight*slope
+    end
+    -- Sum of weights = 16; sum of weighted squared station indices = 40.
+    return h/16,pitch/(40*spacing),roll/16
+end
 return Ocean
