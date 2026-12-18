@@ -18,7 +18,6 @@ local min,max,sin,cos=math.min,math.max,math.sin,math.cos
 ---@field captureMode SkyCaptureUpdateMode
 ---@field gamma? Vector4
 ---@field warmup integer
----@field logStart integer
 ---@field started boolean
 local stage={};stage.__index=stage
 local ice,sun,cabin,radio,here
@@ -101,7 +100,7 @@ end
 ---@return TideKnock|nil
 function stage.new(game)
     if not stage.available() then return end
-    return setmetatable({game=game,warmup=0,logStart=Time:GetSystemTime(),started=false},stage)
+    return setmetatable({game=game,warmup=0,started=false},stage)
 end
 
 function stage:prepare()
@@ -313,7 +312,7 @@ local function pose(f,g,dt)
     W.veil.enabled=false
 end
 
-function stage:step(dt)
+function stage:step(dt,waiting)
     local g=self.game
     -- Warm the harbour and both close-ups behind the connection screen. The
     -- first material compilation must not consume the first two knocks.
@@ -324,10 +323,8 @@ function stage:step(dt)
         else pose(self.warmup<=8 and 70 or 0,g,0) end
         return
     end
-    if g.awaitAnswer then return end
+    if waiting then return end
     if not self.started then
-        -- The log is already on screen during WebGPU warm-up. Count that time once.
-        if ((Time:GetSystemTime()-self.logStart)&0xffffffff)<6000 then return end
         self.started=true;g.voice:Play(self.clip,0,.94)
     else
         g.lineTime=max(g.lineTime+dt,g.voice.timePosition-.019)

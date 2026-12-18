@@ -30,11 +30,11 @@ function E.talk(g,id)
     g.cue=nil;g.ping=-5;g.panel=nil
     if call.beats then
         g.voice:Stop();g.music.attenuation=0
+        g.logStart=Time:GetSystemTime()
         g.opening=Knock.new(g)
         if g.opening then
             g:camera(0);W.eye.fov=54
-        elseif not g.signalReady then g.tuning=0
-        else sound(g.voice,call.clip,.91) end
+        else g.tuning=0 end
     else
         C.prepareCrew()
         sound(g.voice,call.clip or "Talk"..id,.91)
@@ -45,7 +45,7 @@ function E.exit(g)
     local opening=g.opening
     if opening then opening:close();g.opening=nil end
     C.hide(W);g.voice:Stop()
-    g.awaitAnswer=false
+    g.awaitAnswer=false;g.logStart=nil
     g.mode="play";g.panel=nil;g.tuning=nil;g.window=false;g.pulse=0
     g:guide();g:camera(0);W.eye.fov=54
     if opening or g.submerged then g.submerged=false;W.tick(0,g) end
@@ -217,15 +217,18 @@ function E.frame(g,dt,k)
         local show=g.calls[g.episode] --[[@as TideScene]]
         local finish=k.skip
         if g.awaitAnswer and (k.answer or input:GetMouseButtonPress(MOUSEB_LEFT)) then g.awaitAnswer=false end
+        -- Both openings warm up behind the log. Count that time toward its six seconds.
+        if g.logStart and ((Time:GetSystemTime()-g.logStart)&0xffffffff)>=6000 then g.logStart=nil end
+        local waiting=g.awaitAnswer or g.logStart~=nil
         if g.opening and not finish then
-            if not g.opening:step(dt) then return true end
+            if not g.opening:step(dt,waiting) then return true end
             finish=true
         end
         if g.tuning and not finish then
             -- The mixer runs through first-use shader stalls. Render each setup through
             -- the two-frame cut guard, then settle back on the buoy before the first knock.
-            local shot=g.tuning//3
-            if shot>#show.lines+1 and g.awaitAnswer then return true end
+            local shot=g.signalReady and #show.lines+2 or g.tuning//3
+            if shot>#show.lines+1 and waiting then return true end
             g.tuning=g.tuning+1
             dt=0
             local line=show.lines[shot]

@@ -16,6 +16,7 @@ local V=Vector3
 ---@field opening? TideKnock
 ---@field station? TideStation
 ---@field awaitAnswer? boolean
+---@field logStart? integer
 ---@field tuning? integer
 ---@field signalReady? boolean
 ---@field lineTime number
