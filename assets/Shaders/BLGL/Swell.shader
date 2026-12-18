@@ -15,6 +15,7 @@ uniform vec2 course = vec2(0.0,1.0);
 uniform float throttle = 0.0;
 uniform float scan_radius = -5.0;
 uniform float time_s = 0.0;
+uniform float shutter_travel = 0.0;
 uniform vec4 wave0 = vec4(0.0);
 uniform vec4 wave1 = vec4(0.0);
 uniform vec4 wave2 = vec4(0.0);
@@ -31,9 +32,16 @@ vec3 wave(vec2 p, vec4 w) {
     vec2 gradient=-sin(a)*w.xy;
     return vec3(gradient.x,cos(a),gradient.y)*w.w;
 }
+
+// Sub-grid wind waves affect reflection, not the eight-wave hull sample.
+vec2 ripple(vec2 p, vec2 k, float amplitude) {
+    return k * amplitude * sin(dot(p,k) - sqrt(9.81 * length(k)) * time_s);
+}
+
 void vertex() {
     vec2 s=VERTEX.xy*2.0;
-    vec2 p=ocean_center.xz+s*(73.0+2427.0*s*s*abs(s));
+    vec2 edge=max(abs(s)-vec2(.32),vec2(0.0))/.68;
+    vec2 p=ocean_center.xz+56.0*s+sign(s)*2444.0*edge*edge*edge*edge;
     swell=wave(p,wave0)+wave(p,wave1)+wave(p,wave2)+wave(p,wave3)
          +wave(p,wave4)+wave(p,wave5)+wave(p,wave6)+wave(p,wave7);
     swell*=1.0-smoothstep(110.0,470.0,length(p-ocean_center.xz));
@@ -43,14 +51,16 @@ void vertex() {
 void fragment() {
     vec2 p=VERTEX.xz;
     vec3 view=normalize(CAMERA_POSITION_WORLD-VERTEX);
-    float dist=length(CAMERA_POSITION_WORLD-VERTEX);
-    float fine=1.0-smoothstep(35.0,242.0,dist);
-    vec2 advect=p+swell.xz*1.4;
-    vec4 a=texture(lace_map,advect*.029+vec2(.009,.005)*time_s);
-    vec4 b=texture(lace_map,vec2(advect.y-.27*advect.x,advect.x+.27*advect.y)*.116+vec2(.021,.033)*time_s);
-    vec4 c=texture(lace_map,advect*vec2(.31,.64)+vec2(-.063,.137)*time_s);
-    vec2 chop=(a.xy-.5)*.42+(b.yx-.5)*.32+(c.xy-.5)*.36*fine;
-    vec2 slope=-swell.xz+chop*(.43+.57*fine)*(1.0+.7*rain);
+    float footprint=max(shutter_travel,max(length(dFdx(p)),length(dFdy(p))));
+    float fine=1.0/sqrt(1.0+36.0*footprint*footprint);
+    vec2 advect=p+swell.xz*1.4-vec2(.26,.115)*time_s;
+    vec4 a=texture(lace_map,advect*.029);
+    vec4 b=texture(lace_map,vec2(advect.y-.27*advect.x,advect.x+.27*advect.y)*.116);
+    vec4 c=texture(lace_map,advect*vec2(.31,.64));
+    vec2 chop=ripple(p,vec2(1.53,.78),.024)+ripple(p,vec2(2.72,-.64),.012)
+             +ripple(p,vec2(2.31,3.75),.008)+ripple(p,vec2(7.45,2.67),.004);
+    chop+=(b.yx-.5)*.19+(c.xy-.5)*.23*fine;
+    vec2 slope=-swell.xz+chop*fine*(1.0+.58*rain);
     vec2 offset=p-vessel;
     float aft=-dot(offset,course);
     float across=abs(dot(offset,vec2(course.y,-course.x)));
@@ -68,10 +78,11 @@ void fragment() {
     foam=clamp(max(foam,max(trail,boil)),0.0,1.0);
     vec3 n=normalize(vec3(slope.x,1.0,slope.y)+vec3(b.x-.5,0.0,c.y-.5)*(wake+boil));
     vec3 ray=reflect(-view,n);
-    float spec=max(0.0,dot(ray,normalize(sun_direction)));
+    float spec=clamp(dot(ray,normalize(sun_direction)),0.0,1.0);
     float fresnel=pow(1.0-clamp(dot(view,n),0.0,1.0),4.0);
     float day=clamp(sun_radiance.r*.33,0.0,1.0);
-    vec3 glitter=(pow(spec,1150.0)*2.9+pow(spec,98.0)*.145)*sun_radiance*(1.0-.89*rain);
+    float focus=1.0/(1.0+9.0*(1.0-fine*fine));
+    vec3 glitter=(pow(spec,1150.0*focus)*2.9*focus+pow(spec,98.0)*.145)*sun_radiance*(1.0-.89*rain);
     vec3 sky=mix(vec3(.031,.074,.121),vec3(.26,.43,.61),day);
     sky+=sun_radiance*pow(spec,6.0)*.096;
     vec3 glow=sky*fresnel*.47+scatter_color*max(0.0,.24+swell.y)*.5+glitter;
@@ -82,7 +93,7 @@ void fragment() {
     float ping=1.0-smoothstep(0.0,1.65,abs(length(offset)-scan_radius));
     NORMAL=n;
     ALBEDO=mix(water_color,vec3(.72,.82,.85),foam);
-    ROUGHNESS=mix(.103+rain*.09,.6,foam);
+    ROUGHNESS=mix(.103+rain*.09+.09*(1.0-fine*fine),.6,foam);
     METALLIC=0.0;
     SPECULAR=.32;
     EMISSION=glow*(1.0-foam)+vec3(.23,.4,.42)*trail*(1.0-age)+vec3(.02,3.0,3.4)*ping;

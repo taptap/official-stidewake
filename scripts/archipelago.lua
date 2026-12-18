@@ -10,7 +10,6 @@ C.Kestrel=require("kestrel")
 local A=require("atmosphere")
 local O=require("ocean")
 local Wash=require("washback")
-local spectrum=require("spectrum")
 local V=Vector3
 ---@class TideWorld
 ---@field veil Node
@@ -274,15 +273,15 @@ function W.tick(dt,g)
         m:SetShaderParameter("rain",Variant(A.dry and 0.0 or A.wet))
     end
     W.lastSimple=W.simpleHull
-    O.heightScale=W.flatSea and 0 or .69+.54*w; O.choppiness=W.flatSea and 0 or 1.41+w*.29
+    O.heightScale=W.flatSea and 0 or .69+.54*w
     local heading=math.rad(g.yaw)
     local a,b=math.sin(heading),math.cos(heading)
     O.Update(t,W.cam.position,{vessel=Vector2(g.x,g.z),course=Vector2(a,b),throttle=W.flatWake and 0 or math.min(1,math.abs(g.speed)*.073),scan_radius=g.ping or -5,water_color=V(.002,.034,.047),scatter_color=V(.005,.064,.076)*(.08+.92*s.dayMix),
         sun_direction=s.mainDir,sun_radiance=s.mainRadiance,foam_threshold=.39-.14*w,rain=w})
-    Wash.tick(t,w,s.dayMix)
-    local elev,sx,sz=spectrum.sample(g.x,g.z,t,O.heightScale)
-    local pitch=-math.deg(math.atan(sx*a+sz*b))*.62-g.speed*.081
-    local roll=math.deg(math.atan(sx*b-sz*a))*.78-g.bank
+    Wash.tick(W.cam.position,w,s.dayMix)
+    local elev,along,across=O.hull(g.x,g.z,a,b)
+    local pitch=-math.deg(math.atan(along))*.62-g.speed*.081
+    local roll=math.deg(math.atan(across))*.78-g.bank
     W.boat.position=V(g.x,elev-.102+math.abs(g.speed)*.0019,g.z)
     W.boat.rotation=Quaternion(pitch,g.yaw,roll)
     local power=math.min(1,math.max(0,(g.speed-1)*.057))
@@ -302,7 +301,7 @@ function W.tick(dt,g)
         local active=surface and (p-eye):LengthSquared()<192*192
         if node.enabled~=active then node.enabled=active end
         if active then
-            p.y=spectrum.height(p.x,p.z,t,O.heightScale)
+            p.y=O.height(p.x,p.z)
             node.position=p
         end
     end

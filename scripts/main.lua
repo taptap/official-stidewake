@@ -74,6 +74,9 @@ function TideUpdate(_,data)
         end
         if not T.menu then g:step(dt,k) end
     end
+    -- WaterWorld advances with the scene even when the photo controls pass dt=0.
+    local advance=not T.menu and not (g.mode=="photo" and g.photo.still)
+    if W.scene:IsUpdateEnabled()~=advance then W.scene:SetUpdateEnabled(advance) end
     local here=W.cam.position
     local shot=(g.mode=="film" and g.cut) or (g.mode=="dialogue" and g.panel and g.panel.row)
         or (g.mode=="photo" and g.photo.index) or 0

@@ -85,7 +85,7 @@ function T.tick(W,g,t,dt,s)
             end
         end
     elseif z>=6 then x,zz,yaw=-35,13,53 end
-    local h=require("spectrum").height(x,zz,t,require("ocean").heightScale)
+    local h=require("ocean").height(x,zz)
     T.tender.position=V(x,h+.04,zz);T.tender.rotation=Q(sin(t*1.69)*3,yaw,cos(t*1.43)*3)
     if not tow then return end
     local back=W.boat.position+W.boat.rotation*V(0,.92,-4.52)
