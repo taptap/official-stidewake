@@ -2,6 +2,7 @@ local W=require("archipelago")
 local A=require("atmosphere")
 local E=require("echo")
 local T=require("touch")
+local Perf=require("perf")
 local U={}
 ---@type NVGContextWrapper|nil, integer, integer, integer
 local c,bold,body,mono
@@ -519,6 +520,46 @@ local function lens(p,w,h)
     button("preset","换机位",w/2-160,bottom-69,142);button("reef","海底巡游",w/2,bottom-69,150,sea)
     button("hide","隐藏",w/2+160,bottom-69,142)
 end
+local statsRows={
+    {"frame","整帧"},{"main","CPU 主线程"},{"update","Lua 更新"},
+    {"submit","渲染提交"},{"present","呈现 / 含等待"},{"gpu","GPU 整帧"},
+    {"scene","场景绘制"},{"shadow","时域阴影"},{"lights","灯光"},
+    {"water","水面与介质"},{"fog","体积雾"},{"HiZ","深度金字塔"},
+    {"SSGI","间接光"},{"SSR","屏幕反射"},{"Bloom","泛光"},
+}
+local function stats(x,y)
+    local values,history,cursor=Perf.snapshot()
+    local function number(key,fmt)
+        return values[key] and string.format(fmt or "%.2f",values[key]) or "--"
+    end
+    rect(x-14,y,220,476,ink)
+    txt(mono,25,x,y+23,number("fps","%.1f").." FPS",sea)
+    txt(mono,14,x+192,y+23,"F3 / STAT",gray,right)
+    for i=1,#history do
+        local ms=history[(cursor+i-1)%#history+1]
+        local height=math.min(ms,36)
+        rect(x+(96-#history+i-1)*2,y+76-height,1.6,height,ms>17 and gold or sea)
+    end
+    rect(x,y+76-1000/60,192,1,gray)
+    txt(mono,15,x,y+94,"DC "..number("dc","%.0f"),bright)
+    txt(mono,15,x+192,y+94,values.prims and string.format("%.2fM prim",values.prims/1e6) or "-- prim",bright,right)
+    rect(x,y+109,192,1,edge)
+    for i,row in ipairs(statsRows) do
+        local key=row[1]
+        local cy=y+127+(i-1)*20+(i>=6 and 8 or 0)
+        if i==6 then rect(x,cy-15,192,1,edge) end
+        local accent=i==1 or i==6
+        local col=accent and sea or i>6 and gray or bright
+        txt(body,14,x+(i>6 and 10 or 0),cy,row[2],col)
+        txt(mono,16,x+192,cy,number(key).." ms",accent and (values[key] or 0)>1000/60 and gold or col,right)
+    end
+    rect(x,y+429,192,1,edge)
+    local csm=renderer:GetTemporalShadows() and A.sunLamp.temporalShadows and A.sunLamp.castShadows
+    txt(mono,14,x,y+442,csm and "CSM ON" or "CSM OFF",gray)
+    txt(body,13,x+192,y+442,"复用 "..number("reuse").." / 帧",gray,right)
+    txt(mono,14,x,y+462,renderer:GetTemporalShadowStaticCache() and "CACHE ON" or "CACHE OFF",gray)
+    txt(body,13,x+192,y+462,"复制 "..number("copies").." / 帧",gray,right)
+end
 function U.draw(g)
     if not c then return end
     local w,h=graphics.width,graphics.height
@@ -530,10 +571,11 @@ function U.draw(g)
     if k<=0 then return end
     leftSide,rightSide,top,bottom=l/k,(w-r)/k,t/k,(h-b)/k
     T.layout(g,k)
-    if g.hide then return end
+    if g.hide and not Perf.enabled then return end
     local dpr=graphics:GetDPR()
     nvgBeginFrame(c,w/dpr,h/dpr,dpr);nvgSave(c);nvgScale(c,k/dpr,k/dpr)
-    if T.menu then menu(g,w/k,h/k)
+    if g.hide then -- F3 is independent of the regular HUD.
+    elseif T.menu then menu(g,w/k,h/k)
     elseif g.mode=="photo" and T.active then lens(g.photo,w/k,h/k)
     elseif g.mode=="photo" then
         local w,h=w/k,h/k
@@ -544,9 +586,9 @@ function U.draw(g)
         txt(mono,14,36,31,string.format("STATION 9   /   LENS    %02d   +   %02d°",p.index,p.fov//1),gold)
         txt(bold,23,36,64,p.name,bright)
         txt(body,14,w-36,31,string.format("%02d : %02d     /     ",p.tod//1,(p.tod*60)//1%60)..(p.native and "物理大气" or "海上天穹").."    ·    "..(p.rain>.7 and "雷雨" or p.rain>0 and "微雨" or "晴")..(p.still and "    ·    暂停" or ""),bright,right)
-        txt(bold,19,w-36,64,row[2].."     /     "..(p.index~=row[3] and "F3  切至对比" or off and "关" or "开"),off and gold or sea,right)
+        txt(bold,19,w-36,64,row[2].."     /     "..(p.index~=row[3] and "Shift+F3  切至对比" or off and "关" or "开"),off and gold or sea,right)
         gradient(0,h-143,w,143,0,237)
-        txt(body,15,w*.5,h-66,"F1  返回航行      F2  下一项      F3  开关对比      F4  时刻      F5  天气      F6  下一机位      F7  天空      F8  暂停海况      U  海底巡游      L  探照灯",bright,mid)
+        txt(body,15,w*.5,h-66,"F1  返回航行    F2  下一项    F3  性能    Shift+F3  对比    F4  时刻    F5  天气    F6  下一机位    F7  天空    F8  暂停海况    U  海底巡游    L  探照灯",bright,mid)
         txt(body,14,w*.5,h-32,"WASD  移动       E / Q  升降       Shift  加速       右键  环视       滚轮  变焦       H  隐藏界面       F9  自动曝光  "..(p.auto and "开" or "关"),sea,mid)
     elseif g.mode=="film" then movie(g,w/k,h/k)
     elseif g.mode=="epilogue" then local w,h=w/k,h/k;gradient(0,h-180,w,180,0,205);txt(bold,24,w*.5,h-77,g.seed==1 and "一年后    /    第一座岛" or "一年后    /    会航行的森林",bright,mid)
@@ -555,9 +597,10 @@ function U.draw(g)
     elseif g.mode=="dive" then dive(g,w/k,h/k)
     elseif g.mode=="play" then hud(g,w/k,h/k)
     else choice(g,w/k,h/k) end
-    if T.active and not g.master and (g.mode=="film" or g.mode=="dialogue" or g.mode=="epilogue") then
+    if not g.hide and T.active and not g.master and (g.mode=="film" or g.mode=="dialogue" or g.mode=="epilogue") then
         button("skip","跳过",rightSide-102,top+110,132,bright)
     end
+    if Perf.enabled then stats(rightSide-230,top+(g.mode=="dive" and 126 or 96)) end
     nvgRestore(c);nvgEndFrame(c)
 end
 return U

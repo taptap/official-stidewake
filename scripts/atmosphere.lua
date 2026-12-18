@@ -23,6 +23,8 @@ Atmos.wet = 0.0
 Atmos.state = {}
 
 local zone, zoneNode, celestial, celestialNode, flashLight, flashNode
+---@type Vector3|nil
+local shadowDir
 ---@type Texture2D, Texture
 local surfaceVignette, diveVignette
 local seaLens, portraitLens = .50, .67
@@ -273,6 +275,7 @@ local function createMist(scene)
 end
 
 function Atmos.Create(scene)
+    shadowDir=nil
     createZone(scene)
     createLights(scene)
     createSky(scene)
@@ -373,7 +376,12 @@ function Atmos.Update(dt, camPos)
     else
         mainDir, mainCol, mainInt = moon, Color(0.40, 0.72, 1.0), moonInt
     end
-    celestialNode.direction = mainDir * -1
+    -- Rotating the light invalidates every far cascade. Limit the drift from
+    -- the last applied direction to 0.0001 rad (~0.006 degrees), even at high FPS.
+    if not shadowDir or (mainDir-shadowDir):LengthSquared() >= .0001^2 then
+        shadowDir = mainDir
+        celestialNode.direction = mainDir * -1
+    end
     celestial.color = mainCol
     celestial.brightness = mainInt
     celestial.volumetricFogIntensity = lerp(.64, .38, nightMix)

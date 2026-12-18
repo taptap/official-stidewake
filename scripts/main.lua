@@ -12,13 +12,17 @@ local W=require("archipelago")
 local U=require("instruments")
 local G=require("voyage")
 local T=require("touch")
+local Perf=require("perf")
 ---@type TideVoyage, TideReview|nil
 local g,review
 local function keys()
     local function tap(k) return input:GetKeyPress(k) end
     local function held(k) return input:GetKeyDown(k) end
-    return {reef=tap(KEY_U),lamp=tap(KEY_L),photo=tap(KEY_F1),setting=tap(KEY_F2),toggle=tap(KEY_F3),hour=tap(KEY_F4),weather=tap(KEY_F5),
-        preset=tap(KEY_F6),native=tap(KEY_F7),rise=held(KEY_E),sink=held(KEY_Q),auto=tap(KEY_F9),still=tap(KEY_F8),story=tap(KEY_J),repeatTalk=tap(KEY_K),cancel=tap(KEY_B),dive=tap(KEY_F),deeper=held(KEY_C),reset=held(KEY_N),up=held(KEY_W),down=held(KEY_S),left=held(KEY_A),right=held(KEY_D),fast=held(KEY_SHIFT) or held(KEY_LSHIFT) or held(KEY_RSHIFT),
+    local shift=held(KEY_SHIFT) or held(KEY_LSHIFT) or held(KEY_RSHIFT)
+    local f3=tap(KEY_F3)
+    local compare=shift and g.mode=="photo"
+    return {reef=tap(KEY_U),lamp=tap(KEY_L),photo=tap(KEY_F1),setting=tap(KEY_F2),toggle=f3 and compare,stats=f3 and not compare,hour=tap(KEY_F4),weather=tap(KEY_F5),
+        preset=tap(KEY_F6),native=tap(KEY_F7),rise=held(KEY_E),sink=held(KEY_Q),auto=tap(KEY_F9),still=tap(KEY_F8),story=tap(KEY_J),repeatTalk=tap(KEY_K),cancel=tap(KEY_B),dive=tap(KEY_F),deeper=held(KEY_C),reset=held(KEY_N),up=held(KEY_W),down=held(KEY_S),left=held(KEY_A),right=held(KEY_D),fast=shift,
         brake=held(KEY_SPACE),skip=tap(KEY_SPACE) or tap(KEY_RETURN),scan=tap(KEY_Q),use=tap(KEY_E),
         hide=tap(KEY_H),map=tap(KEY_M),cycle=tap(KEY_TAB),home=tap(KEY_BACKSPACE),replay=tap(KEY_P),
         wheel=input.mouseMoveWheel,drag=input:GetMouseButtonDown(MOUSEB_RIGHT),dx=input.mouseMoveX,dy=input.mouseMoveY,
@@ -62,9 +66,15 @@ local previous,previousMode,previousShot,blurState,cutGuard
 function TideUpdate(_,data)
     local raw=data["TimeStep"]:GetFloat()
     local dt=math.min(.08,raw)
+    local started
     if review then review.raw=raw;review:frame(g,dt)
     else
         local k=T.read(g,keys(),dt)
+        if k.stats then Perf.toggle() end
+        if Perf.enabled then
+            Perf.beginFrame()
+            started=Time:GetSystemTime()
+        end
         -- Loading and slow frames cap simulation time, but the mixer keeps going.
         -- Leave one audio buffer of slack and let silent devices advance by dt.
         if g.mode=="film" then
@@ -85,8 +95,10 @@ function TideUpdate(_,data)
     if enable~=blurState then require("atmosphere").zone:SetMotionBlurEnabled(enable);blurState=enable end
     cutGuard=math.max(0,cutGuard-1)
     previous,previousMode,previousShot=here,g.mode,shot
+    if started then Perf.endUpdate(started) end
 end
 function Stop()
+    if Perf.enabled then Perf.toggle() end
     if g and not review then g:save() end
     if g and g.opening then g.opening:close() end
     U.close();g=nil
