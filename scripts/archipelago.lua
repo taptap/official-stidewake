@@ -79,12 +79,15 @@ local function light(parent,x,y,z,color,range,power)
     l.affectVolumetricFog=true;l.volumetricFogIntensity=.54
     return l
 end
-function W.create()
+function W.create(stage)
+    if stage then stage(1) end
     math.randomseed(722)
     local scene=Scene();W.scene=scene
+    if stage then scene:SetUpdateEnabled(false) end
     scene:CreateComponent("Octree")
     A.tod=17.51;A.autoWeather=false;A.timeRunning=false
     A.Create(scene)
+    if stage then stage(2) end
     W.lampLevel=nil
     workLights={}
     fixtures={}
@@ -118,7 +121,13 @@ function W.create()
         mats[k]=assert(cache:GetResource("Material","Materials/Harbour/"..k..".xml"))
         W.liveMaterials[#W.liveMaterials+1]=mats[k]
     end
-    for _,k in ipairs({"vermilion","saffron","teal","linen","portlight","glass","pennant","airpost","cyan"}) do
+    W.sails={}
+    for _,k in ipairs({"vermilion","saffron","teal","linen"}) do
+        local m=assert(cache:GetResource("Material","Materials/Harbour/"..k..".xml"))
+        W.sails[#W.sails+1]=m
+        W.liveMaterials[#W.liveMaterials+1]=m
+    end
+    for _,k in ipairs({"portlight","glass","pennant","airpost","cyan"}) do
         W.liveMaterials[#W.liveMaterials+1]=assert(cache:GetResource("Material","Materials/Harbour/"..k..".xml"))
     end
     surface("outflow","Overflow"):SetSurfaceTexture("spray_map",W.lace)
@@ -127,12 +136,13 @@ function W.create()
     W.boat=model("Kestrel",0,0,0)
     W.coatings={}
     for _,k in ipairs({"rescue","ceramic","carbon","enamel","visor","titanium","brass","canary"}) do
-        W.coatings[#W.coatings+1]=assert(cache:GetResource("Material","Materials/Harbour/"..k..".xml"))
+        W.coatings[k]=assert(cache:GetResource("Material","Materials/Harbour/"..k..".xml"))
     end
     for _,i in ipairs({-1,1}) do light(W.boat,i*1.8,.73,-5.15,Color(.1,.86,1),4,2.6) end
     light(W.boat,0,3.64,4.23,Color(.47,.83,1),6.7,4.7)
     light(W.boat,0,3.62,-3.67,Color(1,.79,.59),6.95,8.4)
     light(W.boat,0,2.78,-2.54,Color(1,.53,.22),2.65,1.28)
+    if stage then stage(3) end
     local halo=model("Halo",-36,68,418,1,-19,-9)
     -- The ring leans above its bearings; the fenders sit level at the waterline.
     local facing=Quaternion(0,halo.rotation.yawAngle,0)
@@ -218,6 +228,7 @@ function W.create()
     -- The two rescue outcomes share the same pier, but change the navigable world.
     W.fleet={}
     W.lastDecision=nil
+    if stage then stage(4) end
     require("marine").build(W,light,mats)
     require("tidal").create(W,model,light,mats)
     for i=1,9 do
@@ -232,6 +243,7 @@ function W.create()
     table.insert(W.blocks,W.pier)
     W.blimp=model("Aerostat",0,0,0,1.21,59)
     for i=1,32 do W.gulls[i]=model("Gull",0,0,0,1.18) end
+    if stage then stage(5) end
     O.Create(scene)
     for i,key in ipairs(C.Halo --[[@as string[] ]]) do
         if key=="swash" then Wash.create(scene,halo:GetComponent("StaticModel"):GetMaterial(i-1)) end
@@ -254,37 +266,51 @@ function W.tick(dt,g)
     local w=s.weather
     local light=Variant(V(t,s.dayMix+.49*s.golden,w))
     for _,m in ipairs(W.liveMaterials) do m:SetShaderParameter("season",light) end
+    for _,m in ipairs(W.sails) do
+        m:SetShaderParameter("sun_vec",Variant(s.mainDir))
+        m:SetShaderParameter("sun_color",Variant(s.mainRadiance))
+    end
     if W.lampLevel~=s.lamps then
         W.lampLevel=s.lamps
         for l,power in pairs(workLights) do l.brightness=power*s.lamps end
         local level=Variant(s.lamps)
         for _,m in ipairs(fixtures) do m:SetShaderParameter("lamp_level",level) end
     end
+    O.heightScale=W.flatSea and 0 or .96+.27*w
+    local heading=math.rad(g.yaw)
+    local a,b=math.sin(heading),math.cos(heading)
+    local pos,dir=Vector2(g.x,g.z),Vector2(a,b)
+    local active=not W.flatWake and not W.flatSea and not g.submerged
+    local speed=active and g.speed or 0
+    O.Update(t,W.cam.position,{vessel=pos,course=dir,throttle=math.min(1,math.abs(speed)*.073),scan_radius=g.ping or -5,water_color=V(.002,.013,.036),scatter_color=V(.011,.144,.156)*(.09+.91*s.dayMix),
+        sun_direction=s.mainDir,sun_radiance=s.mainRadiance,foam_threshold=.335-.085*w,rain=w})
+    Wash.tick(W.cam.position,w,s.dayMix)
+    local elev,along,across,bow,stern=O.hull(g.x,g.z,a,b)
+    local strike=speed<0 and stern-elev+3.9*along or bow-elev-3.9*along
+    local impact=math.min(1.48,math.max(.52,1+strike*1.85))
+    O.wake(dt,pos,dir,speed,impact,active)
     local materialChange=W.lastSimple~=W.simpleHull
     local sky=V(.59,.79,.86)*(.16+.92*s.dayMix-.07*w)+s.mainRadiance*.061
-    for _,m in ipairs(W.coatings) do
+    local levels=Variant(Vector4(stern,elev,bow,across))
+    for key,m in pairs(W.coatings) do
         if materialChange then m:SetShaderParameter("detail_amount",Variant(W.simpleHull and 0.0 or 1.0)) end
         m:SetShaderParameter("sun_vec",Variant(s.mainDir))
         m:SetShaderParameter("zenith",Variant(sky))
         m:SetShaderParameter("rain",Variant(A.dry and 0.0 or A.wet))
+        -- Brass is shared with the piers. Do not move their waterline with the boat.
+        if key~="visor" and key~="brass" then m:SetShaderParameter("waterline",levels) end
     end
     W.lastSimple=W.simpleHull
-    O.heightScale=W.flatSea and 0 or .69+.54*w
-    local heading=math.rad(g.yaw)
-    local a,b=math.sin(heading),math.cos(heading)
-    O.Update(t,W.cam.position,{vessel=Vector2(g.x,g.z),course=Vector2(a,b),throttle=W.flatWake and 0 or math.min(1,math.abs(g.speed)*.073),scan_radius=g.ping or -5,water_color=V(.002,.034,.047),scatter_color=V(.005,.064,.076)*(.08+.92*s.dayMix),
-        sun_direction=s.mainDir,sun_radiance=s.mainRadiance,foam_threshold=.39-.14*w,rain=w})
-    Wash.tick(W.cam.position,w,s.dayMix)
-    local elev,along,across=O.hull(g.x,g.z,a,b)
     local pitch=-math.deg(math.atan(along))*.62-g.speed*.081
     local roll=math.deg(math.atan(across))*.78-g.bank
     W.boat.position=V(g.x,elev-.102+math.abs(g.speed)*.0019,g.z)
     W.boat.rotation=Quaternion(pitch,g.yaw,roll)
-    local power=math.min(1,math.max(0,(g.speed-1)*.057))
-    W.spray.enabled=not W.flatWake and power>0 and not g.submerged
+    local power=math.min(1,math.max(0,(math.abs(speed)-1)*.064))
+    W.spray.enabled=power>0
     if W.spray.enabled then
         W.spray.position=V(g.x,elev,g.z);W.spray.rotation=Quaternion(0,g.yaw,0)
-        mats.spray:SetShaderParameter("cycle",Variant(V(t,power,g.speed)))
+        mats.spray:SetShaderParameter("cycle",Variant(V(t,power,speed)))
+        mats.spray:SetShaderParameter("contact",Variant(Vector4(bow-elev,stern-elev,across,impact)))
         mats.spray:SetShaderParameter("lighting",Variant(V(.34,.53,.58)*(.19+.81*s.dayMix)+s.mainRadiance*.094))
     end
     require("marine").tick(W,g,s,t)

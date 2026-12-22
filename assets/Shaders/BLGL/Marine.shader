@@ -7,6 +7,7 @@ uniform vec3 zenith=vec3(.27,.48,.56);
 uniform sampler2D alloy_map : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D beads : filter_linear_mipmap, repeat_enable;
 uniform float rain=0.;
+uniform vec4 waterline=vec4(0.); // stern, midship, bow, cross-slope
 uniform float detail_amount=1.0;
 uniform vec3 pigment = vec3(.3,.14,.07);
 uniform vec3 finish = vec3(.28,.3,0.0);
@@ -34,7 +35,11 @@ void fragment() {
     float abrasion=tex.b+.091*UV.y+.095*(1.-contact);
     float edge=smoothstep(.693,.959,abrasion);
     float pits=smoothstep(.87,.996,abrasion);
-    float wet=1.0-smoothstep(.31,1.37,VERTEX.y+.26*(tex.a-.5));
+    // Sampled sea level, in world metres. A broken salt edge sits above the film.
+    float sea=mix(waterline.y,rest.z>0. ? waterline.z : waterline.x,min(1.,abs(rest.z)/3.9));
+    float freeboard=VERTEX.y-sea-rest.x*waterline.w+.17*(tex.a-.5);
+    float wet=1.-smoothstep(.12,.91,freeboard);
+    float salt=(1.-smoothstep(.015,.19,abs(freeboard-.48)))*(.16+.84*tex.b);
     float rubber=step(1.5,finish.z);
     vec3 base=pigment*(.85+tex.a*.32);
     float wear=1.-rubber;
@@ -45,7 +50,8 @@ void fragment() {
     vec3 basisZ=cross(basisX,basisY);
     vec3 bead=(basisX*(mask.z+mask.y)+basisZ*mask.x)*(drops.r-.5)+(basisY*(mask.x+mask.z)+basisZ*mask.y)*(drops.g-.5);
     float coarseness=(tex.a-.45)*.23+edge*.18;
-    ALBEDO=base*(.56+.44*contact)*(1.0-wet*.33);
+    base=mix(base,vec3(.44,.48,.43),salt*.16*(1.-rain)*wear);
+    ALBEDO=base*(.56+.44*contact)*(1.0-wet*.29);
     NORMAL=normalize(NORMAL+detail_amount*(delta*(1.28+rubber*.48)+bead*film*1.19));
     ROUGHNESS=clamp(finish.x+coarseness-.105*wet+film*(.09*drops.a-.12*drops.b-.13),.048,.88);
     METALLIC=mix(finish.y,.86,pits*wear);
@@ -58,6 +64,10 @@ void fragment() {
     float gleam=pow(max(0.,dot(reflected,sun_vec)),21.);
     float coat=(1.-rubber)*(.93-clamp(finish.x+coarseness,.06,.89));
     vec3 coatLight=zenith*(.005+.141*grazing+.037*horizon)*coat;
+    float waterFacing=smoothstep(-.08,.64,-reflected.y);
+    vec3 seaBounce=vec3(.013,.092,.098)*zenith*waterFacing*(.22+.78*wet);
+    vec3 rim=mix(zenith,vec3(.98,.53,.24),smoothstep(.6,.96,dot(reflected,sun_vec)));
+    coatLight+=seaBounce+rim*coat*grazing*(.068+.14*wet)*contact;
     EMISSION=coatLight+vec3(1.,.654,.37)*(pearl*1.41+gleam*.116)*coat*zenith.z;
     AO=mix(1.0,contact,detail_amount);
     ALBEDO=mix(pigment,ALBEDO,detail_amount);

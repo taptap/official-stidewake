@@ -23,19 +23,39 @@ local pages={
 ---@field elapsed number
 ---@field art TideRadioLine[]
 ---@field cursor boolean
+---@field time number
+---@field preview? number
+---@field previewLength number
+---@field beat integer
+---@field listening boolean
 
 ---@param s TideStation
 local function selectPage(s,page,focus)
     -- Keep action IDs stable when there is no voyage to continue.
     s.first=page=="home" and not s.loaded and 2 or 1
     s.page,s.rows,s.focus=page,pages[page],focus or s.first
+    s.preview,s.listening=nil,false
     s.stroke=1
 end
 
 local function focusRow(g,s,i)
     if i==s.focus then return end
     s.focus,s.stroke=i,0
-    g.fx:Play(cache:GetResource("Sound","Sounds/Short.ogg"),0,.12)
+    if not s.preview then g.fx:Play(cache:GetResource("Sound","Sounds/Short.ogg"),0,.12) end
+end
+
+-- The mast and the receiver play the actual rhythm used at the buoy.
+local function tune(g,s,dt,k)
+    if k.listen and not s.preview then s.preview,s.beat=0,0 end
+    if not s.preview then return end
+    s.preview=s.preview+dt
+    local beats=g.calls[1].beats
+    if s.beat<#beats and s.preview>=beats[s.beat+1] then
+        s.beat=s.beat+1
+        g.fx:Stop()
+        g.fx:Play(cache:GetResource("Sound",s.beat==3 and "Sounds/Long.ogg" or "Sounds/Short.ogg"),0,.56)
+    end
+    if s.preview>s.previewLength then s.preview=nil end
 end
 
 local function idle(g)
@@ -49,7 +69,8 @@ function S.open(g)
     local loaded=g:start(false)
     local calls=g.calls
     local s={path=g.path,loaded=loaded,exists=fileSystem:FileExists(g.path),cursor=input.mouseVisible,
-        elapsed=0.0,art={calls[2].lead,calls[2].tail,calls[3].tail,calls[4].tail,calls[4].lead,calls[3].lead}}
+        time=0,beat=0,previewLength=calls[1].beats[3]+1.1,elapsed=0.0,
+        art={calls[2].lead,calls[2].tail,calls[3].tail,calls[4].tail,calls[4].lead,calls[3].lead}}
     s.progress=loaded and (g.track==1 and E.title(g) or g.ending>0 and "自由航行" or "海面以下")
         or (s.exists and "存档无法读取" or "")
     selectPage(s,"home")
@@ -89,9 +110,14 @@ function S.step(g,dt,k)
     if s.launch then launch(g,s);return end
     local back=k.station or k.cancel or k.back
     if g.mode~="station" then
-        g:step(dt,{skip=back or k.skip})
+        g:step(dt,{skip=back or k.skip,answer=k.answer})
         if g.mode=="play" then idle(g) end
         return
+    end
+    s.time=s.time+dt
+    if s.page=="home" then
+        if k.pointed then s.listening=k.hover=="listen" end
+        tune(g,s,dt,k)
     end
     if s.page=="radio" then
         s.elapsed=s.elapsed+dt
@@ -104,7 +130,7 @@ function S.step(g,dt,k)
     end
     s.stroke=math.min(1,s.stroke+dt/.16)
     local first=s.first
-    local delta=k.prev and -1 or (k.next or k.cycle) and 1 or 0
+    local delta=(k.prev or (k.wheel or 0)>0) and -1 or (k.next or k.cycle or (k.wheel or 0)<0) and 1 or 0
     local activate=k.skip or k.use
     if delta~=0 then focusRow(g,s,first+(s.focus-first+delta)%(#s.rows-first+1)) end
     for i=first,#s.rows do
@@ -113,6 +139,7 @@ function S.step(g,dt,k)
         if k.hover==key and delta==0 then focusRow(g,s,i) end
     end
     if not activate then return end
+    if s.preview then g.fx:Stop();s.preview=nil end
     local i=s.focus
     if s.page=="home" then
         if i==1 then s.launch="continue"

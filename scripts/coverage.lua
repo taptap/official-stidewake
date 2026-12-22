@@ -25,7 +25,7 @@ local function testGallery(r,g,i,dt)
             if j==2 then g:step(.016,{toggle=true});g:step(.016,{toggle=true});assert(g.photo.index==5)
             elseif j==3 then for n=1,3 do g:step(.016,{preset=true}) end;assert(g.photo.native)
             elseif j==4 then
-                for n=1,7 do g:step(.016,{preset=true}) end
+                for n=1,require("gallery").viewCount-7 do g:step(.016,{preset=true}) end
                 assert(g.photo.index==1)
                 g:step(.016,{weather=true});g:step(.016,{weather=true,auto=true});assert(g.photo.auto and g.photo.rain>.8)
             end

@@ -6,7 +6,7 @@ local Knock=require("knock")
 local goals=require("tidal").goals
 local beats=require("signals")[1].beats
 local V=Vector3
-local E={goals=goals}
+local E={goals=goals,logDuration=6}
 local sin,cos,max,min,abs=math.sin,math.cos,math.max,math.min,math.abs
 local function clamp(t)return max(0,min(1,t)) end
 local function ease(v) v=clamp(v);return v*v*(3-2*v) end
@@ -218,7 +218,7 @@ function E.frame(g,dt,k)
         local finish=k.skip
         if g.awaitAnswer and (k.answer or input:GetMouseButtonPress(MOUSEB_LEFT)) then g.awaitAnswer=false end
         -- Both openings warm up behind the log. Count that time toward its six seconds.
-        if g.logStart and ((Time:GetSystemTime()-g.logStart)&0xffffffff)>=6000 then g.logStart=nil end
+        if g.logStart and ((Time:GetSystemTime()-g.logStart)&0xffffffff)>=E.logDuration*1000 then g.logStart=nil end
         local waiting=g.awaitAnswer or g.logStart~=nil
         if g.opening and not finish then
             if not g.opening:step(dt,waiting) then return true end

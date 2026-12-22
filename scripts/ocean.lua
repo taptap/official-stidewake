@@ -1,6 +1,7 @@
 -- The engine owns the four FFT bands, their clock, motion vectors and waterline.
 -- Only the low-end PBR material needs our analytic swell.
 local spectrum = require("spectrum")
+local Wake = require("wake")
 local Ocean = {compact=false, time=0.0, heightScale=0.0}
 
 ---@type FFTWaterSurface|nil
@@ -87,14 +88,15 @@ function Ocean.Create(scene)
     fft:SetFetch(34)
     fft:SetSwell(.035)
     fft:SetSeed(7183)
-    fft:SetChoppiness(1.25)
+    fft:SetChoppiness(1.43)
     fft:SetEnergyScale(MAX_ENERGY)
     local reach=fft:GetDisplacementBound()+.5
     body:SetBounds(Vector3(-1500,-65,-1500),Vector3(1500,reach,1700))
     -- Use a uniform 40 m shelf as the attenuation reference. Changing spectral
     -- energy on every weather tick rebuilds all bands and resets foam history.
     body:SetGroundHeights(Rect(Vector2(-1500,-1500),Vector2(1500,1700)),2,2,{-40,-40,-40,-40})
-    createSurface(node,"Ocean",512,reach)
+    createSurface(node,"Ocean",512,reach+1)
+    Wake.create()
 end
 
 ---@param time number
@@ -123,7 +125,7 @@ function Ocean.Update(time, camPos, params)
     local dt = time - lastTime
     if lastEye and dt > 0 and dt <= .1 then
         local distance = (camPos - lastEye):Length()
-        if distance < 5 then travel = math.min(.25, distance / (90 * dt)) end
+        if distance < 5 then travel = math.min(.25, distance / (200 * dt)) end
     end
     lastEye, lastTime = camPos, time
     material:SetShaderParameter("shutter_travel", Variant(travel))
@@ -134,6 +136,14 @@ function Ocean.Update(time, camPos, params)
     for name, value in pairs(params) do
         material:SetShaderParameter(name, Variant(value))
     end
+end
+
+-- The surface query deliberately excludes our local disturbance. Feeding the
+-- boat its own wake would amplify every pitch correction at the next frame.
+function Ocean.wake(dt,pos,dir,speed,impact,enabled)
+    material:SetShaderParameter("bow_load",Variant(impact))
+    material:SetShaderParameter("astern",Variant(speed<0 and 1.0 or 0.0))
+    if not Ocean.compact then Wake.update(material,dt,Ocean.time,pos,dir,speed,impact,enabled) end
 end
 
 function Ocean.height(x,z)
@@ -152,21 +162,24 @@ end
 function Ocean.hull(x,z,fx,fz)
     if Ocean.compact then
         local h,dx,dz=spectrum.sample(x,z,Ocean.time,Ocean.heightScale)
-        return h,dx*fx+dz*fz,dx*fz-dz*fx
+        local slope=dx*fx+dz*fz
+        return h,slope,dx*fz-dz*fx,h+3.9*slope,h-3.9*slope
     end
     -- Fit a plane over the waterline, tapering the ends. Spatial averaging
     -- rejects short waves without adding time lag at speed or on camera cuts.
     local h,pitch,roll=0.0,0.0,0.0
     local spacing=1.3
+    local bow,stern
     for i=-3,3 do
         local along=i*spacing
         local y,slope=Ocean.section(x+fx*along,z+fz*along,fx,fz,1.55)
+        if i==3 then bow=y elseif i==-3 then stern=y end
         local weight=4-math.abs(i)
         h=h+weight*y
         pitch=pitch+weight*i*y
         roll=roll+weight*slope
     end
     -- Sum of weights = 16; sum of weighted squared station indices = 40.
-    return h/16,pitch/(40*spacing),roll/16
+    return h/16,pitch/(40*spacing),roll/16,bow,stern
 end
 return Ocean

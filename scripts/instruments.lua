@@ -12,6 +12,12 @@ local function color(r,g,b,a) return nvgRGBA(r,g,b,math.floor(math.max(0,math.mi
 local bright=color(255,246,224);local sea=color(149,222,231);local gold=color(255,194,108);local gray=color(198,202,220)
 local ink=color(14,17,32,222);local edge=color(235,210,181,76);local black=color(9,10,19)
 local brass=color(241,177,106,144);local danger=color(255,132,104);local glass=color(25,30,51,209)
+-- Wheelhouse only. Leave the navigation and rescue HUD colours intact.
+local deck={
+    paper=color(237,246,241),mist=color(183,215,218),ice=color(135,210,214),
+    rule=color(126,197,203,131),hairline=color(144,204,208,61),quiet=color(111,166,175,164),
+    amber=color(255,181,91),light=color(255,231,181),deep=color(7,28,33),key=color(6,24,29,217),
+}
 local mid,right=NVG_ALIGN_CENTER,NVG_ALIGN_RIGHT
 local function txt(f,s,x,y,str,col,a)
     nvgFontFaceId(c,f);nvgFontSize(c,s);nvgTextAlign(c,(a or NVG_ALIGN_LEFT)|NVG_ALIGN_MIDDLE)
@@ -59,13 +65,14 @@ local function arc(x,y,r,a,b,col,width)
     nvgBeginPath(c);nvgArc(c,x,y,r,a,b,NVG_CW)
     nvgStrokeWidth(c,width);nvgStrokeColor(c,col);nvgStroke(c)
 end
-local function keycap(x,y,width,label)
-    plate(x,y-12,width,24,ink,brass)
-    if label then txt(body,14,x+width/2,y,label,bright,mid);return end
+local function keycap(x,y,width,label,palette)
+    local fg=palette and palette.paper or bright
+    plate(x,y-12,width,24,palette and palette.key or ink,palette and palette.rule or brass)
+    if label then txt(body,14,x+width/2,y,label,fg,mid);return end
     for dir=-1,1,2 do
         local cx=x+width/2+dir*9
-        line(cx-5,y-dir*2,cx,y+dir*3,bright,1.6)
-        line(cx,y+dir*3,cx+5,y-dir*2,bright,1.6)
+        line(cx-5,y-dir*2,cx,y+dir*3,fg,1.6)
+        line(cx,y+dir*3,cx+5,y-dir*2,fg,1.6)
     end
 end
 local function emblem(x,y,s,col)
@@ -137,7 +144,8 @@ local function menu(g,w,h)
         local p=g.photo
         items={{"setting","下一项"},{"toggle","开关对比"},{"hour","时刻"},{"weather","天气"},
             {"native","切换天空"},{"still",p.still and "继续海况" or "暂停海况"},{"auto",p.auto and "固定曝光" or "自动曝光"}}
-        if p.proxy.submerged then items[8]={"lamp",p.proxy.dive.dark and "开灯" or "关灯"} end
+        if p.proxy.submerged then items[8]={"lamp",p.proxy.dive.dark and "开灯" or "关灯"}
+        else items[8]={"trial","海上试航"} end
     else
         items={{"story",E.target(g) and "切回主线" or g.seed>0 and "回看尾声" or "第七十三声"},{"photo","摄影模式"},
             {"cycle","切换信标"},{"replay","重播序章"},{"hide","隐藏界面"},{"home","长按拖回起点"}}
@@ -170,21 +178,87 @@ local function drawImage(image,x,y,w,h)
     nvgBeginPath(c);nvgRect(c,x,y,w,h)
     nvgFillPaint(c,nvgImagePattern(c,x,y,w,h,0,image,1));nvgFill(c)
 end
-local function wheelhouse(w,h,shade)
+local function glow(x,y,r,alpha)
+    nvgBeginPath(c);nvgCircle(c,x,y,r)
+    nvgFillPaint(c,nvgRadialGradient(c,x,y,0,r,color(255,178,92,alpha),color(255,125,50,0)))
+    nvgFill(c)
+end
+local beats=require("signals")[1].beats
+local function knockLight(t)
+    for i,beat in ipairs(beats) do
+        local d=(t-beat)/(i==3 and .81 or .32)
+        if d>=0 and d<1 then return (1-d)^2 end
+    end
+    return 0
+end
+local function stationX()
+    return leftSide+math.min(172,(rightSide-leftSide)*.087)
+end
+local function mastLabel(bx,by)
+    -- Move the caption to the clear side of the aerial on narrow displays.
+    local side=bx-195<stationX()+395 and 1 or -1
+    local y=by<top+90 and by+37 or by-37
+    local x=bx+42*side
+    local left=x-(side<0 and 142 or 0)
+    line(bx+23*side,(by+y)/2,x,y,deck.rule)
+    line(x,y,x+142*side,y,deck.rule)
+    backing(left-5,y-27,152,25,28,165)
+    txt(body,15,left+5,y-16,"东海旧岸",deck.paper)
+    txt(mono,16,left+137,y-16,"2189",deck.amber,right)
+end
+-- Normalized anchors in Wheelhouse.jpg. Light, reflection and input share the crop.
+local lampU,lampV=.8502,.4251
+local function tower(x,y,width,height,t,s)
+    local bx,by=x+width*lampU,y+height*lampV
+    local listening=s and (s.preview or s.listening)
+    local phase=s and s.preview or t%4.6
+    local pulse=knockLight(phase)
+    local lens=height*.014
+    glow(bx,by,lens*(3.2+2*pulse),52+125*pulse)
+    if pulse>0 then circle(bx,by,lens*.71,color(255,250,215,218*pulse),true) end
+    for _,beat in ipairs(beats) do
+        local d=(phase-beat)/1.35
+        if d>=0 and d<1 then
+            circle(bx,by,lens+d*(listening and 95 or 54),color(255,214,145,(listening and 218 or 95)*(1-d)^2))
+        end
+    end
+    if s then
+        T.region("listen",bx,by,math.max(96,width*.071),height*.205)
+        if listening then
+            for a=0,3 do arc(bx,by,23,a*1.571+.22,a*1.571+1.35,deck.light,1.4) end
+            mastLabel(bx,by)
+        end
+    end
+    -- Follow the short diagonal glint on the wave below the lamp.
+    for i=1,14 do
+        local v=(i*9%17)/17
+        local u=.89-.034*v+.006*math.sin(t*1.7+i*4)
+        local d=math.max(0,math.cos(t*2.1+23*i))^3
+        if d>.025 then
+            local px,py=x+width*u,y+height*(.756+.042*v+.002*math.cos(t+i))
+            line(px-2,py+1,px+3+6*d,py-1,color(255,206,128,(115+90*pulse)*d),1.3)
+        end
+    end
+end
+local function wheelhouse(w,h,shade,t,s)
     local image=loadImage("Radio/Wheelhouse.jpg")
     if image<=0 then
         nvgBeginPath(c);nvgRect(c,0,0,w,h)
-        nvgFillPaint(c,nvgLinearGradient(c,0,0,w,h,color(20,30,62),color(224,132,97)));nvgFill(c)
+        nvgFillPaint(c,nvgLinearGradient(c,0,0,w,h,deck.deep,color(58,101,111)));nvgFill(c)
     else
         local iw,ih=nvgImageSize(c,image)
-        local scale=math.max(w/iw,h/ih)
+        local scale=math.max(w/iw,h/ih)*(1.009+.003*math.sin(.44*t))
         local width,height=iw*scale,ih*scale
-        -- Crop mostly sky on ultrawide and mostly empty glass on tablets.
-        drawImage(image,(w-width)*.71,(h-height)*.72,width,height)
+        local x=(w-width)*lampU
+        local y=math.min(0,math.max((h-height)*.80,top+62-height*lampV))
+        y=math.min(0,math.max(h-height,y+1.8*math.sin(t*.85)))
+        drawImage(image,x,y,width,height)
+        tower(x,y,width,height,t,s)
     end
     nvgBeginPath(c);nvgRect(c,0,0,w,h)
-    nvgFillPaint(c,nvgLinearGradient(c,w*.17,0,w*.57,0,color(13,13,28,shade),color(13,13,28,0)));nvgFill(c)
-    gradient(0,h-115,w,115,0,185)
+    nvgFillPaint(c,nvgLinearGradient(c,w*.16,0,w*.57,0,color(4,18,25,shade),color(4,18,25,0)));nvgFill(c)
+    nvgBeginPath(c);nvgRect(c,0,h-112,w,112)
+    nvgFillPaint(c,nvgLinearGradient(c,0,h-112,0,h,color(2,13,18,0),color(2,13,18,195)));nvgFill(c)
 end
 ---@param speech TideRadioLine
 local function transmission(g,x,speech)
@@ -570,26 +644,81 @@ local function rhythm(x,y,heard,answered)
         if i<=answered then line(x+v,y+12,x+v+width,y+12,gold,1.5) end
     end
 end
-local function connect(w,h,logbook,listen)
-    wheelhouse(w,h,194)
-    local x,y=w*.5,h*.5
-    if logbook then
-        x=leftSide+(rightSide-leftSide)*.082
-        rect(0,0,w,h,color(10,10,29,60))
-        emblem(x+13,y-142,13,gold);txt(mono,17,x+40,y-142,"PETREL    /    2189",gold)
-        lettering(23,2,x,y-98,"海燕号航行日志    /    林澈",bright)
-        line(x,y-68,x+484,y-68,edge);rect(x,y-69,50,2,gold)
-        txt(body,28,x,y-16,"旧岸沉没那天，姐姐乔岚失踪了。",bright)
-        txt(body,28,x,y+34,"刚才，听音浮标传来了我俩的暗号。",bright)
-        signal(x,y+127,gold)
-        if listen then T.region("answer",w*.5,y,w,h) end
-        txt(bold,19,x+58,y+127,listen and "点击接听九号台" or "正在接入九号台",gold)
-        return
+local function stationTitle(x,y)
+    local title=loadImage("Radio/Station9.png")
+    if title>0 then drawImage(title,x-16,y-98,393,174)
+    else lettering(100,10,x+176,y-9,"九号台",deck.paper,mid) end
+    lettering(18,8,x+181,y+96,"STATION 9",deck.mist,mid)
+    for i=-1,1,2 do
+        line(x+181+i*108,y+96,x+181+i*159,y+96,deck.rule)
+        mark(x+181+i*164,y+96,3,deck.ice)
     end
-    rect(0,0,w,h,color(9,10,25,155))
-    emblem(x,y-55,22,gold);circle(x,y-55,38,brass)
-    lettering(24,3,x,y+24,"正在接入九号台",bright,mid)
-    signal(x-20,y+72,gold)
+end
+
+-- Two short groups and one sustained group. The playhead tracks the real
+-- log reading time or the current build stage, never a download estimate.
+local function waveform(x,y,w,t,progress,small)
+    local count=small and 31 or 112
+    for i=0,count do
+        local u=i/count
+        local shape=math.max(0,1-math.abs(u-.19)*13,1-math.abs(u-.41)*13,1-math.abs(u-.72)*5.7)
+        local noise=.5+.5*math.sin(29*i+.81*t)*math.cos(i*1.81-2*t)
+        local height=1+(small and 10 or 24)*(.09+shape)*(.27+.8*noise)
+        local col=u<=progress and deck.amber or deck.quiet
+        rect(x+u*w-1,y-height,small and 1.65 or 2.3,height*2,col)
+    end
+    if small then return end
+    local head=x+w*progress
+    line(x,y+36,x+w,y+36,deck.rule)
+    for i=0,40 do
+        local px=x+i*w/40
+        line(px,y+36,px,y+(i%5==0 and 44 or 40),deck.rule)
+    end
+    line(x,y+36,head,y+36,deck.amber,1.5)
+    line(head,y-29,head,y+36,deck.light,1.4)
+    glow(head,y+36,16,195);circle(head,y+36,3,deck.paper,true)
+end
+local phases={"校准天光","检查海燕号","读取旧岸航图","探测水下遗址","同步海况"}
+local function connect(w,h,g,logbook)
+    local now=Time:GetSystemTime()
+    local t=now*.001
+    local x=stationX()
+    local y=(top+bottom)*.5
+    local stage=g.stage
+    wheelhouse(w,h,logbook and 151 or 93,t)
+    local listen=g.awaitAnswer
+    local progress,caption
+    if logbook then
+        local elapsed=g.logStart and ((now-g.logStart)&0xffffffff)*.001 or (g.mode=="station" and 0 or E.logDuration)
+        progress=math.min(1,elapsed/E.logDuration)
+        caption=listen and "点击接听九号台" or progress<1 and "正在接入九号台" or "正在同步通话"
+        if listen then T.region("answer",w*.5,h*.5,w,h) end
+        emblem(x+12,y-201,12,deck.ice)
+        txt(mono,17,x+39,y-201,"PETREL    /    2189",deck.ice)
+        lettering(50,6,x-3,y-143,"航行日志",deck.paper)
+        line(x+249,y-150,x+249,y-125,deck.rule)
+        lettering(19,2,x+273,y-136,"海燕号  ·  林澈",deck.mist)
+        line(x,y-94,x+444,y-94,deck.hairline);rect(x,y-95,48,2,deck.ice)
+        txt(body,26,x,y-43,"旧岸沉没那天，姐姐乔岚失踪了。",deck.paper)
+        txt(body,26,x,y+4,"刚才，听音浮标传来了我俩的暗号。",deck.paper)
+    else
+        stationTitle(x,y-104)
+        progress=stage and (stage-1)/#phases or 1
+        caption=stage and phases[stage] or "正在接入九号台"
+    end
+    local width=logbook and 444 or 362
+    local cy=y+(logbook and 95 or 70)
+    waveform(x,cy,width,t,progress,false)
+    local pulse=knockLight(t%3.1)
+    glow(x+5,cy+80,16,115+125*pulse)
+    circle(x+5,cy+80,4,deck.amber,true)
+    txt(bold,19,x+24,cy+80,caption,deck.amber)
+    if stage then
+        txt(mono,18,x+width,cy+80,string.format("%02d / %02d",stage,#phases),deck.mist,right)
+    else
+        txt(mono,17,x+width-59,cy+80,"CH 09",deck.mist,right)
+        signal(x+width-40,cy+80,deck.amber)
+    end
 end
 local function story(g,w,h)
     local x=w*.5
@@ -598,10 +727,11 @@ local function story(g,w,h)
             if g.opening and g.opening.started then
                 g.opening:draw(c,w,h)
             else
-                connect(w,h,true,g.awaitAnswer)
+                connect(w,h,g,true)
             end
             if not T.active and not g.master then
-                keycap(w-132,40,46,"空格");txt(bold,15,w-37,40,"跳过",bright,right)
+                T.region("skip",rightSide-85,top+41,136,58)
+                keycap(rightSide-139,top+41,52,"空格",deck);txt(bold,16,rightSide-37,top+41,"跳过",deck.paper,right)
             end
             return
         end
@@ -659,8 +789,10 @@ local function story(g,w,h)
     end
 end
 local function lens(p,w,h)
-    local row=require("gallery").features[p.feature]
-    local info=p.index~=row[3] and "待对比" or p.disabled[row[1]] and "关" or "开"
+    local gallery=require("gallery")
+    local row=gallery.subject(p)
+    local matches=gallery.matches(p)
+    local info=not matches and "待对比" or p.disabled[row[1]] and "关" or "开"
     gradient(0,0,w,top+166,222,0);gradient(0,bottom-158,w,h-bottom+158,0,227)
     local x,y=w/2,h/2
     for i=-1,1,2 do for j=-1,1,2 do
@@ -673,9 +805,11 @@ local function lens(p,w,h)
     local time=string.format("%02d:%02d   /   ",p.tod//1,(p.tod*60)//1%60)..(p.rain>.7 and "雷雨" or p.rain>0 and "微雨" or "晴")..(p.still and "  暂停" or "")
     if not T.active then
         txt(body,16,w-36,34,time..(p.native and "   /   物理大气" or "   /   海上天穹"),bright,right)
-        txt(bold,18,w-36,72,row[2].."    /    "..(p.index~=row[3] and "Shift+F3  切至对比" or info),gold,right)
+        txt(bold,18,w-36,72,row[2].."    /    "..(not matches and "Shift+F3  切至对比" or info),gold,right)
         txt(body,15,x,h-74,"F1  返航     F2  下一项     F3  性能     Shift+F3  对比     F4  时刻     F5  天气     F6  机位     F7  天空     F8  暂停海况     F9  自动曝光  "..(p.auto and "开" or "关"),bright,mid)
-        txt(body,15,x,h-36,"WASD  移动     E / Q  升降     Shift  加速     右键  环视     滚轮  变焦     U  海底巡游     L  探照灯     H  隐藏界面",gray,mid)
+        local guide=p.run and not p.still and "4  重新试航    F8  暂停后自由取景    Shift+F3  开关船浪    F5  变换海况    H  隐藏界面"
+            or "WASD  移动    E/Q  升降    右键  环视    滚轮  变焦    1  船首    2  尾流    3  帆布    4  海上试航    U  海底    L  探照灯    H  隐藏"
+        txt(body,15,x,h-36,guide,gray,mid)
         return
     end
     txt(body,19,leftSide+35,top+111,row[2].."  /  "..info,sea)
@@ -730,14 +864,58 @@ local function menuIcon(i,x,y,col)
     if i==1 then
         circle(x,y,11,col);line(x,y,x,y-7,col,2);line(x,y,x+5,y+3,col,2)
     elseif i==2 then
-        line(x-12,y+3,x+12,y+3,col,2);line(x-12,y+3,x-6,y+10,col,2)
-        line(x+12,y+3,x+6,y+10,col,2);line(x-6,y+10,x+6,y+10,col,2)
-        line(x-1,y+2,x-1,y-12,col,2);line(x-1,y-12,x+8,y-1,col,2);line(x-1,y-9,x-9,y,col,2)
+        -- Folded paper boat on the instrument panel.
+        line(x-15,y-3,x+15,y-3,col,1.8);line(x-15,y-4,x-8,y+9,col,1.8)
+        line(x+15,y-4,x+8,y+9,col,1.8);line(x-8,y+9,x+8,y+9,col,1.8)
+        line(x-8,y-3,x,y-13,col,1.8);line(x,y-13,x+8,y-3,col,1.8)
+        line(x,y-12,x,y+6,col,1.4)
+        line(x-14,y-3,x,y+6,col,1.5);line(x+14,y-3,x,y+6,col,1.5)
     elseif i==3 then
         for j=-2,2 do local d=11-4*math.abs(j);line(x+j*5,y-d,x+j*5,y+d,col,2.2) end
     else
         circle(x,y-6,5,col);arc(x,y+10,10,math.pi,2*math.pi,col,1.8);line(x-10,y+10,x+10,y+10,col,1.8)
     end
+end
+local function homeLight(x,y,w,s)
+    local u=1-(1-s.stroke)^3
+    local tip=x+w-12*(1-u)
+    nvgBeginPath(c);nvgMoveTo(c,x+9,y-30);nvgLineTo(c,tip-17,y-30)
+    nvgLineTo(c,tip,y);nvgLineTo(c,tip-17,y+30);nvgLineTo(c,x-3,y+30);nvgClosePath(c)
+    nvgFillPaint(c,nvgLinearGradient(c,x,y-25,tip,y+24,deck.light,deck.amber))
+    nvgFill(c)
+    line(x+10,y-30,tip-17,y-30,deck.paper,1.6)
+    line(x-3,y+30,tip-17,y+30,deck.amber)
+    line(x+2,y-29,x-10,y+29,deck.amber,2.5)
+    line(x+74,y-16,x+68,y+16,color(7,28,33,94))
+    line(tip-10,y-29,tip+7,y,deck.amber,1.5);line(tip+7,y,tip-10,y+29,deck.amber,1.5)
+    local a=tip-41+3*math.sin(3*s.time)
+    for i=0,1 do
+        local col=i==0 and color(7,28,33,119) or deck.deep
+        line(a+i*8,y-6,a+6+i*8,y,col,2);line(a+6+i*8,y,a+i*8,y+6,col,2)
+    end
+    if u<1 then glow(x+12+(w-40)*u,y-29,17,160) end
+end
+local function receiver(x,y,s)
+    local active=s.listening or s.preview
+    local col=active and deck.amber or deck.ice
+    T.region("listen",x+132,y,303,73)
+    local cx=x+22
+    local progress=s.preview and s.preview/s.previewLength
+    circle(cx,y,22,deck.key,true);circle(cx,y,22,col)
+    arc(cx,y,26,-1.57,-1.57+6.28*(progress or .27),col,2)
+    if s.preview then
+        for i=-1,1 do
+            local d=3+6*math.abs(math.sin(s.preview*11+i))
+            rect(cx+i*5-1,y-d,2,2*d,col)
+        end
+    else
+        nvgBeginPath(c);nvgMoveTo(c,cx-4,y-8);nvgLineTo(c,cx+8,y);nvgLineTo(c,cx-4,y+8)
+        nvgClosePath(c);nvgFillColor(c,col);nvgFill(c)
+    end
+    txt(mono,15,x+62,y-12,"CH 09",col)
+    waveform(x+124,y-12,81,s.time,progress or -1,true)
+    txt(body,17,x+61,y+12,s.preview and "两短，一长" or "收听暗号",active and deck.amber or deck.paper)
+    if not T.active then keycap(x+173,y+12,31,"R",deck) end
 end
 local function selector(x,y,width,progress)
     -- Animate the light, not the labels or hit regions.
@@ -754,13 +932,13 @@ local function selector(x,y,width,progress)
 end
 local function station(g,w,h)
     local s=g.station
-    if s.launch then connect(w,h,s.launch=="fresh" or s.launch=="opening");return end
+    if s.launch then connect(w,h,g,s.launch=="fresh" or s.launch=="opening");return end
     local home,art,radio=s.page=="home",s.page=="art",s.page=="radio"
     local span=rightSide-leftSide
-    local x=leftSide+math.min(184,span*.106)
+    local x=stationX()
     local y=(top+bottom)/2-360
     local hero=rightSide-span*.29
-    wheelhouse(w,h,home and 87 or 186)
+    wheelhouse(w,h,home and 62 or 160,Time:GetSystemTime()*.001,home and s or nil)
     local speech
     if radio or art then
         local call=g.calls[s.focus]
@@ -794,15 +972,14 @@ local function station(g,w,h)
         line(x+390*playhead,y+429,x+390*playhead,y+471,bright,2)
         return
     end
-    local start,step=331,73
+    local start,step=349,76
     if home then
-        local title=loadImage("Radio/Station9.png")
-        if title>0 then drawImage(title,x-7,y+83,324,143.3)
-        else lettering(97,9,x+149,y+157,"九号台",bright,mid) end
-        line(x+17,y+247,x+56,y+247,brass);line(x+248,y+247,x+287,y+247,brass)
-        lettering(17,7,x+155,y+247,"STATION 9",bright,mid)
-        if s.loaded then start=312;step=67
-        elseif s.exists then txt(bold,17,x+53,y+286,s.progress,danger) end
+        -- Rise from the boot position. The controls stay in their final hit boxes.
+        local rise=1-(1-math.min(1,s.time/.38))^3
+        stationTitle(x,y+256-(s.loaded and 124 or 99)*rise)
+        nvgSave(c);nvgGlobalAlpha(c,math.min(1,s.time/.29))
+        if s.loaded then start=292;step=68
+        elseif s.exists then txt(bold,17,x+54,y+290,s.progress,danger) end
     elseif s.page=="confirm" then
         start=409
         rect(0,0,w,h,color(14,13,30,72))
@@ -820,33 +997,45 @@ local function station(g,w,h)
         end
     end
     local replay=s.page=="story"
-    local width=replay and 384 or 316
+    local width=home and 350 or replay and 384 or 316
     local cy=y+start
     for i=s.first,#s.rows do
         local label=home and i==2 and not s.exists and "开始游戏" or s.rows[i]
         local extra=home and i==1 and 31 or 0
         local selected=s.focus==i
         T.region("row"..i,x+width/2,cy+extra/2,width+24,step+extra-2)
-        if selected then selector(x,cy,width,s.stroke) end
-        local icon=selected and black or gold
-        if home then menuIcon(i,x+32,cy,icon)
+        if selected then
+            if home then homeLight(x,cy,width,s) else selector(x,cy,width,s.stroke) end
+        end
+        local icon=home and (selected and deck.deep or deck.ice) or (selected and black or gold)
+        if home then menuIcon(i,x+39,cy,icon)
         else txt(mono,18,x+32,cy,"0"..i,icon,mid) end
-        if not selected then line(x+61,cy-10,x+61,cy+10,brass) end
-        local size,spacing=home and 27 or 24,home and 6 or 2
-        lettering(size,spacing,x+81,cy+2,label,black)
-        lettering(size,spacing,x+81,cy,label,bright)
+        if not selected then
+            if home then
+                line(x+73,cy-12,x+69,cy+12,deck.rule)
+                line(x+14,cy+30,x+width-17,cy+30,deck.hairline)
+            else line(x+61,cy-10,x+61,cy+10,brass) end
+        end
+        local size,spacing=home and 28 or 24,home and 7 or 2
+        local tx=x+(home and 98 or 81)
+        if not (home and selected) then lettering(size,spacing,tx,cy+2,label,black) end
+        lettering(size,spacing,tx,cy,label,home and (selected and deck.deep or deck.paper) or bright)
         if replay then txt(body,16,x+334,cy,i==1 and "开场" or i==5 and "影片 · 闪光" or "通话",bright,right) end
-        if extra>0 then txt(body,16,x+82,cy+42,s.progress,gray) end
+        if extra>0 then txt(body,16,x+98,cy+46,s.progress,deck.mist) end
         cy=cy+step+extra
     end
-    local fy=bottom-46
-    signal(x,fy,gold);lettering(16,3,x+55,fy,"东海旧岸",bright)
-    line(x+150,fy-7,x+150,fy+7,brass);txt(mono,18,x+167,fy,"2189",gold)
+    local fy=bottom-55
+    if home then receiver(x,fy,s)
+    else
+        signal(x,fy,gold);lettering(16,3,x+55,fy,"东海旧岸",bright)
+        line(x+150,fy-7,x+150,fy+7,brass);txt(mono,18,x+167,fy,"2189",gold)
+    end
     if not T.active then
         local bx=rightSide-271
-        keycap(bx,fy,46);txt(body,16,bx+56,fy,art and "切换" or "选择",bright)
-        keycap(bx+115,fy,56,art and "Esc" or "Enter");txt(body,16,bx+182,fy,art and "返回" or "确认",bright)
+        keycap(bx,fy,46,nil,deck);txt(body,16,bx+56,fy,art and "切换" or "选择",deck.mist)
+        keycap(bx+115,fy,56,art and "Esc" or "Enter",deck);txt(body,16,bx+182,fy,art and "返回" or "确认",deck.mist)
     end
+    if home then nvgRestore(c) end
 end
 function U.draw(g)
     if not c then return end
@@ -863,6 +1052,7 @@ function U.draw(g)
     local dpr=graphics:GetDPR()
     nvgBeginFrame(c,w/dpr,h/dpr,dpr);nvgSave(c);nvgScale(c,k/dpr,k/dpr)
     if g.hide then -- F3 is independent of the regular HUD.
+    elseif g.mode=="boot" then connect(w/k,h/k,g,false)
     elseif g.mode=="station" then station(g,w/k,h/k)
     elseif T.menu then menu(g,w/k,h/k)
     elseif g.mode=="photo" then lens(g.photo,w/k,h/k)

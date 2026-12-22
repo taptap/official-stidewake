@@ -3,5 +3,5 @@
     <surfaceshader name="Shaders/BLGL/Canvass.shader" />
     <surfacetexture name="woodcut" texture="Surface/Daybreak.png" type="Texture2D" />
     <parameter name="canvas" value="0.82 0.657 0.419" />
-    <parameter name="dye" value="0.78 0.111 0.029" />
+    <parameter name="dye" value="0.358 0.212 0.124" />
 </material>

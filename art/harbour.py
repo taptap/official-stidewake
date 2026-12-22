@@ -139,11 +139,12 @@ def port():
     material('station', 'Station', {'enamel':'Station'})
     material('airpost', 'AirPost', {'silk':'AirPost'})
     material('cyan', 'Beacon')
+    # Retain the prefab slot names. Raw flax picks up its warmth from the sun.
     for name, fabric, ink, plate in [
-        ('vermilion',(.74,.053,.015),(.95,.793,.451),'Petrel'),
-        ('saffron',(.94,.225,.015),(1.,.93,.632),'Daybreak'),
+        ('vermilion',(.61,.391,.249),(.798,.663,.486),'Petrel'),
+        ('saffron',(.638,.431,.274),(.874,.751,.569),'Daybreak'),
         ('teal',(.013,.209,.228),(.969,.66,.259),'Petrel'),
-        ('linen',(.82,.657,.419),(.78,.111,.029),'Daybreak')]:
+        ('linen',(.82,.657,.419),(.358,.212,.124),'Daybreak')]:
         material(name, 'Canvass', {'woodcut':plate}, canvas=fabric, dye=ink)
 
 
