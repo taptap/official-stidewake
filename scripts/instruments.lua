@@ -144,7 +144,8 @@ local function menu(g,w,h)
         local p=g.photo
         items={{"setting","下一项"},{"toggle","开关对比"},{"hour","时刻"},{"weather","天气"},
             {"native","切换天空"},{"still",p.still and "继续海况" or "暂停海况"},{"auto",p.auto and "固定曝光" or "自动曝光"}}
-        if p.proxy.submerged then items[8]={"lamp",p.proxy.dive.dark and "开灯" or "关灯"} end
+        if p.proxy.submerged then items[8]={"lamp",p.proxy.dive.dark and "开灯" or "关灯"}
+        else items[8]={"trial","海上试航"} end
     else
         items={{"story",E.target(g) and "切回主线" or g.seed>0 and "回看尾声" or "第七十三声"},{"photo","摄影模式"},
             {"cycle","切换信标"},{"replay","重播序章"},{"hide","隐藏界面"},{"home","长按拖回起点"}}
@@ -788,8 +789,10 @@ local function story(g,w,h)
     end
 end
 local function lens(p,w,h)
-    local row=require("gallery").features[p.feature]
-    local info=p.index~=row[3] and "待对比" or p.disabled[row[1]] and "关" or "开"
+    local gallery=require("gallery")
+    local row=gallery.subject(p)
+    local matches=gallery.matches(p)
+    local info=not matches and "待对比" or p.disabled[row[1]] and "关" or "开"
     gradient(0,0,w,top+166,222,0);gradient(0,bottom-158,w,h-bottom+158,0,227)
     local x,y=w/2,h/2
     for i=-1,1,2 do for j=-1,1,2 do
@@ -802,9 +805,11 @@ local function lens(p,w,h)
     local time=string.format("%02d:%02d   /   ",p.tod//1,(p.tod*60)//1%60)..(p.rain>.7 and "雷雨" or p.rain>0 and "微雨" or "晴")..(p.still and "  暂停" or "")
     if not T.active then
         txt(body,16,w-36,34,time..(p.native and "   /   物理大气" or "   /   海上天穹"),bright,right)
-        txt(bold,18,w-36,72,row[2].."    /    "..(p.index~=row[3] and "Shift+F3  切至对比" or info),gold,right)
+        txt(bold,18,w-36,72,row[2].."    /    "..(not matches and "Shift+F3  切至对比" or info),gold,right)
         txt(body,15,x,h-74,"F1  返航     F2  下一项     F3  性能     Shift+F3  对比     F4  时刻     F5  天气     F6  机位     F7  天空     F8  暂停海况     F9  自动曝光  "..(p.auto and "开" or "关"),bright,mid)
-        txt(body,15,x,h-36,"WASD  移动     E / Q  升降     Shift  加速     右键  环视     滚轮  变焦     U  海底巡游     L  探照灯     H  隐藏界面",gray,mid)
+        local guide=p.run and not p.still and "4  重新试航    F8  暂停后自由取景    Shift+F3  开关船浪    F5  变换海况    H  隐藏界面"
+            or "WASD  移动    E/Q  升降    右键  环视    滚轮  变焦    1  船首    2  尾流    3  帆布    4  海上试航    U  海底    L  探照灯    H  隐藏"
+        txt(body,15,x,h-36,guide,gray,mid)
         return
     end
     txt(body,19,leftSide+35,top+111,row[2].."  /  "..info,sea)

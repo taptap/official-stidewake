@@ -2,6 +2,6 @@
 <material>
     <surfaceshader name="Shaders/BLGL/Canvass.shader" />
     <surfacetexture name="woodcut" texture="Surface/Petrel.png" type="Texture2D" />
-    <parameter name="canvas" value="0.74 0.053 0.015" />
-    <parameter name="dye" value="0.95 0.793 0.451" />
+    <parameter name="canvas" value="0.61 0.391 0.249" />
+    <parameter name="dye" value="0.798 0.663 0.486" />
 </material>
