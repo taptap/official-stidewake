@@ -111,14 +111,16 @@ function T.read(g,k,dt)
         end
         if not k.brake then T.knockProgress=nil end
     end
-    if g.station and mode==g.mode and scale and g.mode=="station" then
+    if mode==g.mode and scale and (g.mode=="station" or g.mode=="dialogue" and (g.tuning or g.opening)) then
         local click=input:GetMouseButtonPress(MOUSEB_LEFT)
         -- Web can move the visible cursor without reporting a relative mouse delta.
         local p=input:GetMousePosition()
         local moved=cursorX and (cursorX~=p.x or cursorY~=p.y)
         cursorX,cursorY=p.x,p.y
         if click or moved then
-            for _,r in ipairs(regions) do
+            k.pointed=true
+            for i=#regions,1,-1 do
+                local r=regions[i]
                 if hit(r,p.x/scale,p.y/scale) then
                     k.hover=r.key
                     if click then k[r.key]=true end

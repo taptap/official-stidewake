@@ -79,12 +79,15 @@ local function light(parent,x,y,z,color,range,power)
     l.affectVolumetricFog=true;l.volumetricFogIntensity=.54
     return l
 end
-function W.create()
+function W.create(stage)
+    if stage then stage(1) end
     math.randomseed(722)
     local scene=Scene();W.scene=scene
+    if stage then scene:SetUpdateEnabled(false) end
     scene:CreateComponent("Octree")
     A.tod=17.51;A.autoWeather=false;A.timeRunning=false
     A.Create(scene)
+    if stage then stage(2) end
     W.lampLevel=nil
     workLights={}
     fixtures={}
@@ -133,6 +136,7 @@ function W.create()
     light(W.boat,0,3.64,4.23,Color(.47,.83,1),6.7,4.7)
     light(W.boat,0,3.62,-3.67,Color(1,.79,.59),6.95,8.4)
     light(W.boat,0,2.78,-2.54,Color(1,.53,.22),2.65,1.28)
+    if stage then stage(3) end
     local halo=model("Halo",-36,68,418,1,-19,-9)
     -- The ring leans above its bearings; the fenders sit level at the waterline.
     local facing=Quaternion(0,halo.rotation.yawAngle,0)
@@ -218,6 +222,7 @@ function W.create()
     -- The two rescue outcomes share the same pier, but change the navigable world.
     W.fleet={}
     W.lastDecision=nil
+    if stage then stage(4) end
     require("marine").build(W,light,mats)
     require("tidal").create(W,model,light,mats)
     for i=1,9 do
@@ -232,6 +237,7 @@ function W.create()
     table.insert(W.blocks,W.pier)
     W.blimp=model("Aerostat",0,0,0,1.21,59)
     for i=1,32 do W.gulls[i]=model("Gull",0,0,0,1.18) end
+    if stage then stage(5) end
     O.Create(scene)
     for i,key in ipairs(C.Halo --[[@as string[] ]]) do
         if key=="swash" then Wash.create(scene,halo:GetComponent("StaticModel"):GetMaterial(i-1)) end
