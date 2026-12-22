@@ -30,7 +30,7 @@ local function keys()
         next=tap(KEY_DOWN) or tap(KEY_RIGHT) or tap(KEY_S) or tap(KEY_D),
         hide=tap(KEY_H),map=tap(KEY_M),cycle=tap(KEY_TAB),home=tap(KEY_BACKSPACE),replay=tap(KEY_P),
         wheel=input.mouseMoveWheel,drag=input:GetMouseButtonDown(MOUSEB_RIGHT),dx=input.mouseMoveX,dy=input.mouseMoveY,
-        pick=tap(KEY_1) and 1 or tap(KEY_2) and 2 or nil,third=tap(KEY_3)}
+        pick=tap(KEY_1) and 1 or tap(KEY_2) and 2 or nil,third=tap(KEY_3),trial=tap(KEY_4)}
 end
 function Start()
     graphics.windowTitle="九号台"
@@ -39,7 +39,14 @@ function Start()
     local dir="EastSea"
     for _,a in ipairs(GetArguments()) do
         if a:match("^%-engine_project=") then dir=fileSystem:GetAppPreferencesDir("Tidewake","EastSea") end
-        if a=="-reef" or a=="-seafilm" or a=="-seacheck" or a=="-seapairs" or a=="-takes" or a=="-echo" or a=="-pairs" or a=="-screen" or a=="-storyfilm" or a=="-cast" or a=="-studio" or a=="-plunge" or a=="-rushes" or a=="-master" or a=="-trials" then
+        if a=="-trialfilm" then
+            dir=root.."/.cache/sea-look"
+            review=require("review").new(a,dir)
+            W.scene:SetUpdateEnabled(false)
+        elseif a=="-wake" or a=="-wakefilm" then
+            dir=root.."/.cache/wake"
+            review=require("review").new(a,dir)
+        elseif a=="-reef" or a=="-seafilm" or a=="-seacheck" or a=="-seapairs" or a=="-takes" or a=="-echo" or a=="-pairs" or a=="-screen" or a=="-storyfilm" or a=="-cast" or a=="-studio" or a=="-plunge" or a=="-rushes" or a=="-master" or a=="-trials" then
             dir=root.."/.cache/look"
             review=require("review").new(a,dir)
         end
@@ -66,7 +73,7 @@ function Start()
 end
 function TideFrame() if g then U.draw(g) end end
 -- The velocity buffer spans frames, never let it smear a hard edit.
-local previous,previousMode,previousShot,blurState,cutGuard
+local previous,previousMode,previousShot,blurState,cutGuard,shortShutter
 function TideUpdate(_,data)
     local raw=data["TimeStep"]:GetFloat()
     local dt=math.min(.08,raw)
@@ -98,12 +105,19 @@ function TideUpdate(_,data)
         return
     end
     -- WaterWorld advances with the scene even when the photo controls pass dt=0.
-    local advance=not T.menu and not (g.mode=="photo" and g.photo.still)
+    local advance=not T.menu and not (g.mode=="photo" and g.photo.still) and not (review and review.mode=="-trialfilm")
     if W.scene:IsUpdateEnabled()~=advance then W.scene:SetUpdateEnabled(advance) end
     local here=W.cam.position
     local shot=(g.mode=="film" and g.cut) or (g.mode=="dialogue" and g.panel and g.panel.row)
         or (g.mode=="photo" and g.photo.index) or 0
     if not previous or previousMode~=g.mode or previousShot~=shot or (previous-here):Length()>5 then cutGuard=2 end
+    -- Preserve fine wave reflections on fast passes. Keep the longer shutter
+    -- for character and story shots, which have their own camera timing.
+    local fastView=g.mode=="play" or (g.mode=="photo" and g.photo.run~=nil)
+    if fastView~=shortShutter then
+        require("atmosphere").zone:SetMotionBlurAmount(fastView and .055 or .18)
+        shortShutter=fastView
+    end
     local enable=cutGuard<=0 and not g.opening
     if enable~=blurState then require("atmosphere").zone:SetMotionBlurEnabled(enable);blurState=enable end
     cutGuard=math.max(0,cutGuard-1)

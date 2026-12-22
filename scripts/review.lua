@@ -24,10 +24,84 @@ function R:report()
     print("TIDE params",renderer:GetHDRRendering(),z:GetSSREnabled(),z:GetSSGIEnabled(),z:GetSSGIQuality(),z:GetSSAOIntensity(),z:GetMotionBlurEnabled(),z:GetBloomMode(),z:GetVolumetricFogEnabled(),renderer:GetVolumetricFogFroxelEnabled())
     print("TIDE shadow",s.x,s.y,s.z,s.w,"batches",renderer:GetNumBatches(),"primitives",renderer:GetNumPrimitives(),"size",graphics.width,graphics.height)
 end
+-- Fixed-step boat motion for before/after comparisons. Keep the engine FFT
+-- clock live. The first three framesets use the same continuous trajectory.
+local function wakeShots(r,g,i)
+    local V=Vector3
+    if i==1 then
+        g.path=nil;g:start(false);g.hide=true
+        g.x,g.z=0,-59
+        A.weather=0;A.weatherTarget=0;A.tod=16.6
+    end
+    local dt=1/30
+    -- TakeScreenShot returns the completed back buffer. Discard the black
+    -- transition left by the prologue while the first camera settles.
+    if r.mode=="-wakefilm" and i>5 then r:capture(string.format("wake%04d",i-5),true) end
+    g.speed=math.max(0,20-math.max(0,i-128)*1.1)
+    g.yaw=math.max(0,math.min(74,i-65))*1.04
+    g.bank=i>65 and i<139 and 5 or 0
+    if i>225 then
+        if i==226 then g.x,g.z=0,-58 end
+        g.yaw=0;g.speed=22
+        A.tod=17.38
+    end
+    local face=Quaternion(0,g.yaw,0)
+    local d=face*V(0,0,g.speed*dt)
+    g.x,g.z=g.x+d.x,g.z+d.z
+    local o=V(g.x,0,g.z)
+    local eye,target,fov
+    if i<=57 then
+        eye=o+V(7.4,3.1,10.2);target=o+V(.62,.98,2.2);fov=37
+    elseif i<=185 then
+        eye=o+V(-16,30,-24);target=o+V(-9,0,-6);fov=54
+    elseif i<=225 then
+        eye=V(-37,13,9);target=V(-43,18,31);fov=42
+        A.tod=17.39
+    elseif i<=312 then
+        eye=o+V(7.1,4.24,-14.6);target=o+V(.1,1.33,-1.94);fov=44
+    else
+        print("TIDE wake complete");engine:Exit();return
+    end
+    W.cam.position=eye;W.cam:LookAt(target);W.eye.fov=fov
+    W.tick(dt,g)
+    if i==57 then r:capture("bow");r:report()
+    elseif i==128 then r:capture("turn")
+    elseif i==185 then r:capture("stop")
+    elseif i==225 then r:capture("sails")
+    elseif i==312 then r:capture("stern") end
+end
+-- A slow screenshot readback must not accelerate waves relative to the hull.
+-- In this capture mode only, the scene and photo proxy share a 30 Hz step.
+local function trialFilm(r,g,i)
+    local step=1/30
+    W.scene:Update(step)
+    if i<=0 then g:step(0,{});return end
+    if i==1 then
+        g.path=nil;g:start(false);require("gallery").enter(g);g.hide=true
+        r.seaStart=require("ocean").world:GetTime()
+    end
+    -- The back buffer is two updates behind on the desktop deferred path.
+    if i>=3 then r:capture(string.format("sea%04d",i-2),true) end
+    if i==482 then
+        print("TIDE sea complete",i-2,require("ocean").world:GetTime()-r.seaStart)
+        engine:Exit();return
+    end
+    g:step(step,{trial=i==1})
+end
 function R:frame(g,dt)
     self.i=self.i+1
     local i=self.i
+    if self.mode=="-trialfilm" then
+        local ok,msg=pcall(trialFilm,self,g,i)
+        if not ok then print("TIDE FAILED",msg);engine:Exit() end
+        return
+    end
     if i<=0 then g:step(0,{});return end
+    if self.mode=="-wake" or self.mode=="-wakefilm" then
+        local ok,msg=pcall(wakeShots,self,g,i)
+        if not ok then print("TIDE FAILED",msg);engine:Exit() end
+        return
+    end
     if self.mode=="-reef" or self.mode=="-seafilm" or self.mode=="-seacheck" or self.mode=="-seapairs" then
         local ok,msg=pcall(require("bathyscope").frame,self,g,i,dt)
         if not ok then print("TIDE FAILED",msg);engine:Exit() end
