@@ -14,12 +14,22 @@ uniform vec3 sun_radiance = vec3(1.0);              // main light colour * inten
 uniform float foam_threshold = 0.42;
 uniform float rain = 0.0;
 uniform sampler2D wake_map : filter_linear, repeat_disable;
-uniform vec4 wake_region = vec4(0.0); // centre XZ, inverse span, texel size in metres
-uniform float bow_load = 1.0;
+uniform vec4 wake_region = vec4(0.0); // centre XZ, inverse extents XZ
+uniform float wake_fade = 0.0;
+uniform float band_gain = -1.0;
+uniform vec4 wave0 = vec4(0.0);
+uniform vec4 wave1 = vec4(0.0);
+uniform vec4 wave2 = vec4(0.0);
+uniform vec4 wave3 = vec4(0.0);
+uniform vec4 wave4 = vec4(0.0);
+uniform vec4 wave5 = vec4(0.0);
+uniform vec2 bow_load = vec2(1.0);
+uniform vec2 jet_wash = vec2(0.); // launch pressure, reach
 uniform float astern = 0.0;
 uniform vec2 vessel = vec2(0.0);
 uniform vec2 course = vec2(0.0,1.0);
 uniform float throttle = 0.0;
+uniform vec2 wake_run = vec2(0.0); // travel since start, lingering analytic foam
 uniform float scan_radius = -5.0;
 uniform float time_s = 0.0;
 uniform float shutter_travel = 0.0;
@@ -28,19 +38,45 @@ varying vec3 rest_position;
 varying vec3 swell_normal;
 varying vec3 bow_wave; // height, outward slope, longitudinal slope
 
+varying vec2 long_slope;
+vec3 chop_offset(vec2 p,vec4 w,float sharpness) {
+    float phase=dot(p,w.xy)+w.z;
+    vec2 d=w.xy*(-sharpness*w.w*sin(phase)/max(.0001,length(w.xy)));
+    return vec3(d.x,w.w*cos(phase),d.y);
+}
+
+vec2 low_gradient(vec2 p,vec4 w) {
+    return w.xy*w.w*sin(dot(p,w.xy)+w.z);
+}
+vec4 band_at(vec2 p,vec2 cell,float coverage) {
+    float domain=cell.y<.5 ? 59. : 8.7;
+    vec2 coord=(fract(p/domain)*512.+32.+cell*576.)/vec2(1152.,2240.);
+    float lod=clamp(log2(max(1.,coverage*512./domain)),0.,6.);
+    return textureLod(lace_map,coord,lod);
+}
+
+// Derivatives must precede wrapping or tile seams choose the coarsest mip.
+vec4 lace_at(vec2 uv) {
+    if(band_gain<0.) return texture(lace_map,uv);
+    float width=max(length(dFdx(uv)),length(dFdy(uv)));
+    vec2 coord=(fract(uv)*1024.+vec2(32.,1184.))/vec2(1152.,2240.);
+    return textureLod(lace_map,coord,clamp(log2(max(1.,1024.*width)),0.,6.));
+}
+
 // The two entries start at x = +/-1 m and flare out along the chines.
 // The pressure ridge travels with the hull. Detached waves come from WakeCS.
 vec3 entry_wave(vec2 p) {
     vec2 d=p-vessel;
     float x=dot(d,vec2(course.y,-course.x));
-    float a=mix(5.26,-4.92,astern)-dot(d,course);
+    float a=mix(5.02,-4.92,astern)-dot(d,course);
     a*=1.-2.*astern;
     float run=max(a,0.);
     float spread=mix(1.12,1.86,astern)+.364*run;
-    float width=.58+.059*run;
+    float width=.58+.059*run+.10*(1.-astern);
     float u=(abs(x)-spread)/width;
     float body=smoothstep(-.55,.83,a)*(1.-smoothstep(2.1,12.5,a));
-    float crest=throttle*bow_load*body*exp(-u*u)*(.53-.12*astern);
+    float load=x<0. ? bow_load.x : bow_load.y;
+    float crest=throttle*load*body*exp(-u*u)*mix(.32,.41,astern);
     float slope=-2.*crest*u/width;
     return vec3(crest,slope*sign(x),slope*.364*(1.-2.*astern));
 }
@@ -95,8 +131,17 @@ void vertex() {
     float fade = 1.0 - smoothstep(220.0, 900.0, dist);
     rest_position = vec3(xz.x, ocean_center.y, xz.y);
     VERTEX = rest_position;
+    long_slope=vec2(0.);
     if (fade > 0.0) {
-        VERTEX += water_wave_offset(rest_position) * fade;
+        vec2 p=xz;
+        vec3 displaced=chop_offset(p,wave0,.85)+chop_offset(p,wave1,.85)+chop_offset(p,wave2,.85)+chop_offset(p,wave3,.85)+chop_offset(p,wave4,.85)+chop_offset(p,wave5,.85);
+        long_slope=fade*(low_gradient(p,wave0)+low_gradient(p,wave1)+low_gradient(p,wave2)+low_gradient(p,wave3)+low_gradient(p,wave4)+low_gradient(p,wave5));
+        if(band_gain>0.) {
+            float grid=max(.16,dist*.006);
+            displaced+=band_gain*band_at(p,vec2(0.,0.),grid).xyz;
+            if(dist<90.) displaced+=band_gain*(1.-smoothstep(22.,90.,dist))*band_at(p,vec2(0.,1.),grid).xyz;
+        }
+        VERTEX += (water_wave_offset(rest_position)+displaced)*fade;
     }
     vec2 local_water=VERTEX.xz-vessel;
     bow_wave=vec3(0.);
@@ -105,9 +150,9 @@ void vertex() {
         VERTEX.y+=bow_wave.x;
         VERTEX.xz+=vec2(course.y,-course.x)*sign(dot(local_water,vec2(course.y,-course.x)))*bow_wave.x*.29;
     }
-    vec2 uv_wake=(VERTEX.xz-wake_region.xy)*wake_region.z+.5;
+    vec2 uv_wake=(VERTEX.xz-wake_region.xy)*wake_region.zw+.5;
     if(wake_region.z>0. && max(abs(uv_wake.x-.5),abs(uv_wake.y-.5))<.5) {
-        VERTEX.y+=textureLod(wake_map,uv_wake,0.).a;
+        VERTEX.y+=wake_fade*textureLod(wake_map,uv_wake,0.).a;
     }
     NORMAL = vec3(0.0, 1.0, 0.0);
     // The displaced chord follows the long swells, including horizontal chop.
@@ -141,24 +186,38 @@ void fragment() {
     float cover = clamp(breaking + 0.6 * memory, 0.0, 1.0);
     float footprint = max(length(dFdx(ocean_xz)), length(dFdy(ocean_xz)));
     float span = max(footprint, shutter_travel);
+    vec2 bandSlope=vec2(0.);
+    if(band_gain>0.) {
+        vec4 mid=band_at(ocean_xz,vec2(1.,0.),span);
+        vec4 small=band_at(ocean_xz,vec2(1.,1.),span);
+        float unresolvedMid=max(0.,mid.z-dot(mid.xy,mid.xy));
+        float unresolvedSmall=max(0.,small.z-dot(small.xy,small.xy));
+        variance+=band_gain*band_gain*(unresolvedMid+unresolvedSmall);
+        bandSlope=-band_gain*(mid.xy+small.xy);
+        float cap=min(1.,mid.w*band_gain);
+        cover=max(cover,cap);
+        memory=max(memory,cap);
+        jacobian=min(jacobian,small.w);
+    }
     float resolved = 1.0 / sqrt(1.0 + 36.0 * span * span);
     float micro = 1.0 - smoothstep(0.012, 0.12, footprint);
 
     // Stretch older foam along the wind. Keep the project's wake and spray lace.
     vec2 advect = ocean_xz - vec2(.26,.115) * time_s;
-    vec4 lace=texture(lace_map,advect*.094);
-    vec4 detail=texture(lace_map,vec2(advect.y-advect.x*.27,advect.x+.27*advect.y)*.243);
-    vec4 spume=texture(lace_map,(advect+wave.xz*.4)*.032);
+    vec4 lace=lace_at(advect*.094);
+    vec4 detail=lace_at(vec2(advect.y-advect.x*.27,advect.x+.27*advect.y)*.243);
+    vec4 spume=lace_at((advect+wave.xz*.4)*.032);
     vec2 wind_uv=vec2(dot(advect,vec2(.914,.407)),dot(advect,vec2(-.407,.914)));
     float streak=1.0+2.2*clamp(.8*memory,0.0,1.0);
-    float old_lace=texture(lace_map,wind_uv/vec2(25.9*streak,25.9)).b;
+    float old_lace=lace_at(wind_uv/vec2(25.9*streak,25.9)).b;
     float density=mix(lace.b,old_lace,.45);
     float foam=clamp((density+cover-1.0)*2.5+cover*cover*.6,0.0,1.0)*smoothstep(0.0,.05,cover);
-    vec4 fine=texture(lace_map,ocean_xz*vec2(.469,.791)-vec2(.158,.103)*time_s);
+    vec4 fine=lace_at(ocean_xz*vec2(.469,.791)-vec2(.158,.103)*time_s);
     vec2 slope = (fine.rg - .5) * (.19 + .08 * rain) * micro * resolved;
     // Keep this band in world space. Short waves catch the sky between the
     // FFT crests, and disappear before they can sparkle at the horizon.
-    if (span<.54) {
+    slope+=long_slope+bandSlope;
+    if (band_gain<=0. && span<.54) {
         vec2 p=ocean_xz+wave.xz*.29+(spume.xy-.5)*.65;
         slope+=(capillary(p,vec2(2.14,.98),.059,span)
                +capillary(p,vec2(3.42,-.83),.045,span)
@@ -175,14 +234,15 @@ void fragment() {
     vec3 history=vec3(0.);
     vec2 side_dir=vec2(course.y,-course.x);
     slope-=side_dir*bow_wave.y+course*bow_wave.z;
-    vec2 uv_wake=(VERTEX.xz-wake_region.xy)*wake_region.z+.5;
+    vec2 uv_wake=(VERTEX.xz-wake_region.xy)*wake_region.zw+.5;
     if(wake_region.z>0. && max(abs(uv_wake.x-.5),abs(uv_wake.y-.5))<.5) {
         vec2 shift=(lace.rg-.5)*.79+(detail.rg-.5)*.39;
-        history=textureLod(wake_map,uv_wake+shift*wake_region.z,0.).rgb;
-        vec2 dx=vec2(wake_region.w*wake_region.z,0.);
+        history=wake_fade*textureLod(wake_map,uv_wake+shift*wake_region.zw,0.).rgb;
+        vec2 dx=vec2(1./1280.,0.);
+        vec2 dz=vec2(0.,1./600.);
         vec2 grad=vec2(textureLod(wake_map,uv_wake+dx,0.).a-textureLod(wake_map,uv_wake-dx,0.).a,
-                       textureLod(wake_map,uv_wake+dx.yx,0.).a-textureLod(wake_map,uv_wake-dx.yx,0.).a);
-        slope-=grad*(.5/wake_region.w);
+                       textureLod(wake_map,uv_wake+dz,0.).a-textureLod(wake_map,uv_wake-dz,0.).a);
+        slope-=grad*wake_fade*.5*vec2(1280./196.,600./92.);
     }
     vec3 n = normalize(wave + vec3(slope.x,0.0,slope.y)*wave.y*(1.0-foam));
     vec3 nx = dFdx(n), ny = dFdy(n);
@@ -206,18 +266,38 @@ void fragment() {
     float aft=-dot(offset,course)*(1.-2.*astern);
     float across=abs(dot(offset,side_dir));
     float age=clamp((aft+3.)/48.,0.,1.);
-    float lip=smoothstep(.035,.52,bow_wave.x);
+    float lip=smoothstep(.035,.39,bow_wave.x);
     float collar=throttle*(1.-smoothstep(.14,.73,abs(across-2.12)))
         *smoothstep(-3.7,-1.,aft)*(1.-smoothstep(3.1,5.6,aft));
-    // A short analytic sheet also covers the first frame, still-photo
-    // comparisons and devices where the compute pipeline failed to start.
+    // Only the new jets follow the boat. Stored foam stays where it was shed.
     float range=wake_region.z>0. ? 10. : 42.;
+    float pump=wake_region.z>0. ? throttle : wake_run.y;
+    // A thin, broken strip of aerated water follows each moving entry;
+    // keep the broader pressure wave translucent farther from the hull.
     float sheet=lip*.56+collar*.38;
-    if(throttle>0. && aft>3.6 && aft<range && across<25.) {
+    if(astern<.5 && aft<-.8 && aft>-5.4 && across<4.) {
+        float run=5.02+aft;
+        float chine=1.12+.54*min(run,1.12)+.27*max(0.,run-1.12);
+        float edge=abs(across-chine-.10+.19*(detail.x-.5));
+        float load=dot(offset,side_dir)<0. ? bow_load.x : bow_load.y;
+        float cut=throttle*load*smoothstep(-.28,.42,run)*(1.-smoothstep(1.65,4.12,run));
+        sheet+=cut*(1.-smoothstep(.05,.38,edge))*(.55+.48*lace.a);
+    }
+    if(pump>0. && aft>3.6 && aft<range && across<25.) {
         float nozzle=exp(-abs(across-1.79+(spume.b-.5)*.8)/(.54+age*1.87));
         float fan=exp(-abs(across-2.48-.268*aft+(lace.b-.5)*1.65)/(.52+age*1.65));
-        float jets=throttle*smoothstep(3.6,5.3,aft)*(1.-smoothstep(6.,range,aft));
+        float flown=max(0.,aft-4.9);
+        float scatter=(1.-spume.b)*3.8+(1.-lace.b)*1.4+.26*across;
+        float reach=smoothstep(0.,min(13.,1.8+.83*wake_run.x),
+                               wake_run.x+.51-flown-smoothstep(0.,6.,flown)*scatter);
+        float jets=pump*reach*smoothstep(3.6,5.3,aft)*(1.-smoothstep(6.,range,aft));
         sheet+=jets*(nozzle*.81+.38*fan);
+    }
+    if(jet_wash.x>0. && aft>4.5 && aft<9. && across<3.8) {
+        vec2 delta=vec2(across-1.82,aft-4.91-1.32*jet_wash.y);
+        delta+=(vec2(lace.r,detail.g)-.5)*vec2(.54,.86);
+        delta/=vec2(.32+.36*jet_wash.y,.38+.93*jet_wash.y);
+        sheet+=jet_wash.x*exp(-dot(delta,delta))*(.83+.74*spume.b);
     }
     float wake=clamp(max(sheet,history.r)+.13*history.b,0.,1.);
     float bubbles=clamp(history.g+.5*sheet,0.,1.);

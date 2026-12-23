@@ -166,8 +166,12 @@ local function draw(p,dt,time)
     if off.mist then W.veil.enabled=false end
     if off.shafts then W.screen.enabled=false;W.drift:SetDeepEnabled(false) end
 end
-function M.enter(g)
-    local p=new();g.photo=p;p.back={A.tod,A.weather,A.weatherTarget,A.wet,g.hide,W.eye.fov}
+function M.enter(g,exhibit)
+    local p=new()
+    -- The two model studies belong to the standalone technical exhibition.
+    p.exhibit=exhibit or g.showOnly
+    if not p.exhibit then p.feature=4 end
+    g.photo=p;p.back={A.tod,A.weather,A.weatherTarget,A.wet,g.hide,W.eye.fov}
     g.mode="photo";g.hide=false;g.engine.gain=.01;g.voice:Stop()
     preset(p,1);draw(p,0,W.t)
 end
@@ -186,13 +190,17 @@ function M.frame(g,dt,k)
         preset(p,14+shortcut)
         p.feature=shortcut==3 and 11 or 4
     elseif k.preset then
-        p.disabled={};preset(p,1+p.index%#views)
+        p.disabled={}
+        local i=p.index
+        repeat i=1+i%#views until p.exhibit or not views[i].actor
+        preset(p,i)
     end
     if k.auto then p.auto=not p.auto;exposure(p.auto) end
     if k.native then p.native=not p.native end
     if k.setting then
         p.disabled={}
-        p.feature=1+p.feature%#M.features
+        repeat p.feature=1+p.feature%#M.features
+        until p.exhibit or not views[M.features[p.feature][3]].actor
         preset(p,M.features[p.feature][3])
         if p.feature==7 then p.damp=1 end
     end

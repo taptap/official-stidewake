@@ -1,4 +1,5 @@
-// Hoses from the old cistern. The breakup field is advected down each strip.
+// The channel mesh samples height as 26.1 * UV.y^2. Its V coordinate
+// therefore tracks flight time, with the lip fixed and the fall accelerating.
 shader_type spatial;
 render_mode shading_model_unlit, blend_mix, depth_draw_never, cull_disabled;
 uniform sampler2D spray_map : filter_linear_mipmap, repeat_enable;
@@ -6,29 +7,47 @@ uniform vec3 season=vec3(.0,1.,.0);
 varying vec3 rest;
 void vertex(){
     rest=VERTEX;
+    float t=season.x;
     if(UV.y>1.5){
-        VERTEX.x+=.416*sin(season.x*1.44+VERTEX.z)*(UV.y-2.);
-        VERTEX.y+=.28*sin(season.x*2.1+VERTEX.x);
+        float h=UV.y-2.;
+        VERTEX.x+=h*(.54*sin(t*1.75+rest.z)+.27*season.z);
+        VERTEX.y+=h*(.49*sin(t*3.2+rest.x)+.24*cos(t*5.45+rest.z));
     }else{
-        VERTEX.x+=UV.y*UV.y*(.24+.388*season.z)*sin(season.x*2.+VERTEX.x*.73+5.*UV.y);
+        float fall=UV.y;
+        float release=t-2.31*fall;
+        float drift=sin(3.3*release+rest.x*.92)+.42*sin(6.7*release+rest.z*3.1);
+        float spread=(UV.x*2.-1.)*sin(release*5.1+rest.x*.74);
+        VERTEX.x+=fall*(.10+.32*fall+.28*season.z)*(drift+.51*spread);
+        VERTEX.z+=.28*fall*sin(4.3*release+rest.x*1.6);
     }
 }
 void fragment(){
     float t=season.x;
+    float light=.085+.915*season.y;
     if(UV.y>1.5){
-        vec2 pos=vec2(UV.x,UV.y-2.);
-        vec4 fog=texture(spray_map,vec2(rest.x*.131+rest.z*.061-t*.046,rest.y*.098-t*.187));
-        float spray=smoothstep(.18,.743,fog.a*.83+fog.b*.49);
-        float shape=max(0.,1.-abs(2.*pos.x-1.));
-        ALBEDO=vec3(.717,.88,.948)*(.085+.921*season.y);
-        ALPHA=shape*(1.-smoothstep(.28,.989,pos.y))*(.045+.42*spray)*smoothstep(.0,.23,pos.y);
+        // Impact mist travels upward and out, separately from the falling water.
+        float h=UV.y-2.;
+        vec2 pos=vec2(rest.x*.118+rest.z*.06,rest.y*.132);
+        vec4 fog=texture(spray_map,pos-vec2(.073,.267)*t);
+        float puff=texture(spray_map,pos*1.94+vec2(-.15,-.71)*t).b;
+        float spray=smoothstep(.28,.84,fog.b*.8+puff*.43+fog.a*.28);
+        float rim=4.*UV.x*(1.-UV.x);
+        ALBEDO=vec3(.78,.929,.98)*light*(.77+.55*puff);
+        ALPHA=rim*smoothstep(.04,.29,h)*(1.-smoothstep(.36,.98,h))*(.018+.61*spray);
     }else{
-        vec2 uv=vec2(UV.x*.342+rest.x*.28,UV.y*1.78-t*.61);
-        vec4 f=texture(spray_map,uv);
-        float rim=max(.0,4.*UV.x*(1.-UV.x));
-        float drop=texture(spray_map,vec2(UV.x+rest.x,UV.y*6.4-2.8*t)).b;
-        float a=smoothstep(.18,.78,f.a*.55+f.b*.52+drop*.34)*rim;
-        ALBEDO=vec3(.56,.815,.889)*(.053+.94*season.y)*(.845+f.b*.4);
-        ALPHA=(.091+.321*a)*rim*(1.-smoothstep(.964,1.,UV.y))*(.59+season.z*.25);
+        float fall=UV.y;
+        float travel=2.31*fall-t;
+        // A common envelope survives alpha blending across the overlapping ribbons.
+        vec4 mass=texture(spray_map,vec2(rest.x*.083,travel*.183));
+        float lane=rest.x*.41+UV.x*.32+.13*mass.b;
+        vec4 threads=texture(spray_map,vec2(lane,travel*.74));
+        vec4 flecks=texture(spray_map,vec2(lane*2.3,travel*1.83));
+        float volume=smoothstep(.19,.78,mass.b*.82+threads.b*.3);
+        float white=smoothstep(.34,.95,threads.b*.74+flecks.a*.44+mass.b*.32);
+        float rim=4.*UV.x*(1.-UV.x);
+        float breakup=mix(1.,smoothstep(.14,.73,threads.b*.72+flecks.b*.43),fall*.87);
+        float density=(.085+.42*volume+.26*white)*breakup;
+        ALBEDO=mix(vec3(.19,.46,.56),vec3(.94,.99,1.),.21+.49*volume+.30*white)*light;
+        ALPHA=density*rim*(.81+.2*season.z)*(1.-smoothstep(.95,1.,fall));
     }
 }

@@ -127,7 +127,10 @@ function W.create(stage)
         W.sails[#W.sails+1]=m
         W.liveMaterials[#W.liveMaterials+1]=m
     end
-    for _,k in ipairs({"portlight","glass","pennant","airpost","cyan"}) do
+    W.pennant=assert(cache:GetResource("Material","Materials/Harbour/pennant.xml"))
+    W.flagYaw,W.flagPhase=nil,0
+    W.liveMaterials[#W.liveMaterials+1]=W.pennant
+    for _,k in ipairs({"portlight","glass","airpost","cyan"}) do
         W.liveMaterials[#W.liveMaterials+1]=assert(cache:GetResource("Material","Materials/Harbour/"..k..".xml"))
     end
     surface("outflow","Overflow"):SetSurfaceTexture("spray_map",W.lace)
@@ -138,7 +141,14 @@ function W.create(stage)
     for _,k in ipairs({"rescue","ceramic","carbon","enamel","visor","titanium","brass","canary"}) do
         W.coatings[k]=assert(cache:GetResource("Material","Materials/Harbour/"..k..".xml"))
     end
-    for _,i in ipairs({-1,1}) do light(W.boat,i*1.8,.73,-5.15,Color(.1,.86,1),4,2.6) end
+    W.jetLens=assert(cache:GetResource("Material","Materials/Harbour/aqua.xml"))
+    W.jetLights={}
+    W.jetPhase,W.jetPower,W.jetOff=0,0,1
+    for _,side in ipairs({-1,1}) do
+        local lamp=light(W.boat,side*1.82,.57,-5.13,Color(1,.38,.07),3.35,.34)
+        lamp.volumetricFogIntensity=.23
+        W.jetLights[#W.jetLights+1]=lamp
+    end
     light(W.boat,0,3.64,4.23,Color(.47,.83,1),6.7,4.7)
     light(W.boat,0,3.62,-3.67,Color(1,.79,.59),6.95,8.4)
     light(W.boat,0,2.78,-2.54,Color(1,.53,.22),2.65,1.28)
@@ -257,8 +267,49 @@ function W.create(stage)
     W.viewport=Viewport:new(scene,W.eye)
     A.ConfigureLens(W.viewport)
     renderer:SetViewport(0,W.viewport)
-    require("cast").create(W)
 end
+-- Air velocity relative to the mast in boat space (+Z points to the bow).
+-- Integrate phase instead of multiplying elapsed time by a changing speed.
+local function flyPennant(dt,t,heading,speed,rain)
+    local angle=math.rad(O.windAngle)-heading+.16*math.sin(t*1.17)
+    local wind=O.windSpeed*(1+.49*rain+.13*math.sin(t*2.31)+.08*math.sin(t*.84))
+    local x,z=wind*math.sin(angle),wind*math.cos(angle)-speed
+    local flow=math.sqrt(x*x+z*z)
+    local target=math.atan(x,z)
+    local yaw=W.flagYaw or target
+    local delta=(target-yaw+math.pi)%(2*math.pi)-math.pi
+    W.flagYaw=yaw+delta*(1-math.exp(-dt*math.min(10,flow)))
+    local tension=math.min(1,flow/19)
+    W.flagPhase=(W.flagPhase+dt*(3.7+9.9*tension))%(4*math.pi)
+    W.pennant:SetShaderParameter("airflow",Variant(V(W.flagYaw,tension,W.flagPhase)))
+end
+-- Share the pump start clock with the wake. The impellers wind up before
+-- top speed and spin down without resetting their angular position.
+local function driveJets(dt,t,g,age,kick,day)
+    local speed=g.submerged and 0 or math.abs(g.speed)
+    local target=speed>.18 and .39+.61*math.min(1,speed/26) or 0
+    local power=W.jetPower
+    local rate=target>power and 8.5 or 5.6
+    power=dt==0 and (age==0 and target or power) or target+(power-target)*math.exp(-rate*dt)
+    if power<.001 then power=0 end
+    W.jetPower=power
+    local idle=.5+.5*math.sin(2.04*t)
+    W.jetPhase=(W.jetPhase+dt*power*(3.6+1.1*kick))%(2*math.pi)
+    local cycle=Vector4(power,kick,W.jetPhase,idle)
+    W.jetLens:SetShaderParameter("pump_cycle",Variant(cycle))
+    W.jetLens:SetShaderParameter("pump_start",Variant(age>0 and math.min(1,age/.48) or 1.0))
+    W.coatings.titanium:SetShaderParameter("rotor",Variant(Vector2(math.cos(W.jetPhase),math.sin(W.jetPhase))))
+    local blue=math.min(1,power*2.15+kick*.6)
+    blue=blue*blue*(3-2*blue)
+    local tint=Color(1-.92*blue+.19*kick,.35+.49*blue+.13*kick,.055+.945*blue)
+    local lum=(.22+.25*idle)*(1-blue)+(.72+2.18*power)*blue+3.45*kick
+    for _,lamp in ipairs(W.jetLights) do
+        lamp.brightness=lum*(.81+.42*day)
+        lamp.color=tint
+    end
+    return cycle
+end
+
 function W.tick(dt,g)
     W.t=W.t+dt
     local t=W.t
@@ -278,17 +329,41 @@ function W.tick(dt,g)
     end
     O.heightScale=W.flatSea and 0 or .96+.27*w
     local heading=math.rad(g.yaw)
+    flyPennant(dt,t,heading,g.speed,w)
     local a,b=math.sin(heading),math.cos(heading)
     local pos,dir=Vector2(g.x,g.z),Vector2(a,b)
     local active=not W.flatWake and not W.flatSea and not g.submerged
     local speed=active and g.speed or 0
-    O.Update(t,W.cam.position,{vessel=pos,course=dir,throttle=math.min(1,math.abs(speed)*.073),scan_radius=g.ping or -5,water_color=V(.002,.013,.036),scatter_color=V(.011,.144,.156)*(.09+.91*s.dayMix),
+    O.Update(t,W.cam.position,{vessel=pos,course=dir,scan_radius=g.ping or -5,water_color=V(.002,.013,.036),scatter_color=V(.011,.144,.156)*(.09+.91*s.dayMix),
         sun_direction=s.mainDir,sun_radiance=s.mainRadiance,foam_threshold=.335-.085*w,rain=w})
     Wash.tick(W.cam.position,w,s.dayMix)
-    local elev,along,across,bow,stern=O.hull(g.x,g.z,a,b)
+    local elev,along,across,bow,stern,fore,aft=O.hull(g.x,g.z,a,b)
     local strike=speed<0 and stern-elev+3.9*along or bow-elev-3.9*along
-    local impact=math.min(1.48,math.max(.52,1+strike*1.85))
-    O.wake(dt,pos,dir,speed,impact,active)
+    -- The transition to planing lifts the bow slightly. At cruise the hull
+    -- trims out again. Test both forefeet against the undisturbed surface.
+    local run=g.speed/7.5
+    local trim=run>0 and 2*run/(1+run*run) or g.speed*.081
+    local pitch=-math.deg(math.atan(along))*.58-trim
+    local roll=math.deg(math.atan(across))*.78-g.bank
+    local draft=.155-.027*math.min(1,math.abs(run))
+    local keel=-draft-.37-4.62*math.sin(math.rad(pitch))
+    local heel=1.01*math.sin(math.rad(roll))
+    local port,starboard=fore.x-keel+heel,fore.y-keel-heel
+    -- A soft limit, shared between heave and pitch about the aft hull.
+    -- Leave the roll free and allow the stems to clear genuinely steep seas.
+    local impact,settle=O.contact(dt,pos,strike,speed,active,math.min(port,starboard))
+    W.boat.position=V(g.x,elev-draft-.54*settle,g.z)
+    pitch=pitch+math.deg(math.atan(.46*settle/4.62))
+    W.boat.rotation=Quaternion(pitch,g.yaw,roll)
+    local function loading(depth)
+        if speed<0 then return impact end
+        local f=math.max(0,math.min(1,(depth+settle)/.45))
+        return impact*f*(2-f)
+    end
+    local loads=Vector2(loading(port),loading(starboard))
+    local sprayAge,kick,reset=O.wake(dt,pos,dir,speed,loads,active)
+    if reset then W.jetPower,W.jetOff=0,1 end
+    local pump=driveJets(dt,t,g,sprayAge,kick,s.dayMix)
     local materialChange=W.lastSimple~=W.simpleHull
     local sky=V(.59,.79,.86)*(.16+.92*s.dayMix-.07*w)+s.mainRadiance*.061
     local levels=Variant(Vector4(stern,elev,bow,across))
@@ -301,16 +376,27 @@ function W.tick(dt,g)
         if key~="visor" and key~="brass" then m:SetShaderParameter("waterline",levels) end
     end
     W.lastSimple=W.simpleHull
-    local pitch=-math.deg(math.atan(along))*.62-g.speed*.081
-    local roll=math.deg(math.atan(across))*.78-g.bank
-    W.boat.position=V(g.x,elev-.102+math.abs(g.speed)*.0019,g.z)
-    W.boat.rotation=Quaternion(pitch,g.yaw,roll)
     local power=math.min(1,math.max(0,(math.abs(speed)-1)*.064))
-    W.spray.enabled=power>0
+    -- On braking, finish only the droplets already in flight. A reverse
+    -- command or a disabled water effect cuts off the aft outlets.
+    if not active or speed<0 then W.jetOff=1
+    elseif speed>.18 and sprayAge>0 then W.jetOff=0
+    else W.jetOff=math.min(1,W.jetOff+dt) end
+    W.spray.enabled=power>0 or W.jetOff<.41
     if W.spray.enabled then
         W.spray.position=V(g.x,elev,g.z);W.spray.rotation=Quaternion(0,g.yaw,0)
-        mats.spray:SetShaderParameter("cycle",Variant(V(t,power,speed)))
-        mats.spray:SetShaderParameter("contact",Variant(Vector4(bow-elev,stern-elev,across,impact)))
+        -- Spray is yaw-aligned. Place its two sources on the pitching,
+        -- rolling outlet rims, even when one side is clear of the water.
+        local tilt=Quaternion(pitch,0,roll)
+        local offset=V(0,W.boat.position.y-elev,0)
+        mats.spray:SetShaderParameter("port_jet",Variant(offset+tilt*V(-1.82,.57,-4.94)))
+        mats.spray:SetShaderParameter("starboard_jet",Variant(offset+tilt*V(1.82,.57,-4.94)))
+        mats.spray:SetShaderParameter("pump",Variant(pump))
+        mats.spray:SetShaderParameter("jet_off",Variant(W.jetOff))
+        mats.spray:SetShaderParameter("cycle",Variant(Vector4(t,power,speed,sprayAge)))
+        mats.spray:SetShaderParameter("contact",Variant(Vector4(loads.x,stern-elev,across,loads.y)))
+        mats.spray:SetShaderParameter("fore_water",Variant(fore))
+        mats.spray:SetShaderParameter("aft_water",Variant(aft))
         mats.spray:SetShaderParameter("lighting",Variant(V(.34,.53,.58)*(.19+.81*s.dayMix)+s.mainRadiance*.094))
     end
     require("marine").tick(W,g,s,t)

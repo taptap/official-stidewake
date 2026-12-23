@@ -85,7 +85,7 @@ function C.create(W)
     })
     C.active=false;n:SetDeepEnabled(false)
 end
--- The opening only uses the cabin. Load the seated crew before their first cue.
+-- The 3D cabin and crew are only needed for the standalone model studies.
 function C.prepareCrew()
     if C.crew[0] then return end
     local Knock=require("knock")
@@ -252,6 +252,7 @@ local function perform(a,t,o,look,side)
     end
 end
 function C.shot(W,g,j,t,o)
+    if not C.root then C.create(W) end
     C.prepareCrew()
     C.show(W)
     local a=C.crew[j]

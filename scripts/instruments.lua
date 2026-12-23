@@ -720,40 +720,59 @@ local function connect(w,h,g,logbook)
         signal(x+width-40,cy+80,deck.amber)
     end
 end
+-- The buoy and the harbour stay live behind the illustrated radio call.
+local function illustratedCall(g,w,h)
+    local p=g.panel
+    if not p then return end
+    local span=rightSide-leftSide
+    local x=stationX()
+    local cy=(top+bottom)*.5
+    local ending=g.calls[g.episode].epilogue
+    local lin=p.who==0
+    local accent=lin and deck.ice or deck.amber
+    local hero=leftSide+span*.72
+    local size=math.min(h*.94,span*.625,820)
+    local textWidth=math.min(520,hero-size*.39-x-24)
+    rect(0,0,w,h,color(6,18,30,60))
+    nvgBeginPath(c);nvgRect(c,0,0,w,h)
+    nvgFillPaint(c,nvgLinearGradient(c,x,0,hero,0,color(4,16,25,218),color(4,16,25,0)));nvgFill(c)
+    if p.image then
+        local a=p.opacity
+        nvgSave(c);nvgGlobalAlpha(c,a)
+        local radius=size*.405
+        backing(hero-size*.245,h-size*.77,size*.49,size*.58,190,131)
+        arc(hero,h-size*.465,radius,2.83,5.85,accent,1.2)
+        arc(hero,h-size*.465,radius-11,3.06,4.11,deck.rule,4)
+        drawImage(loadImage(p.image),hero-size*.4,h-size+10*(1-a),size*.8,size)
+        nvgRestore(c)
+    end
+    gradient(0,h-150,w,150,0,178)
+    signal(x,cy-130,accent)
+    txt(mono,18,x+58,cy-130,ending and "PETREL    /    073" or "CH 09    /    073",accent)
+    txt(body,18,x+textWidth,cy-130,ending and "搜救名单" or "两短一长",deck.paper,right)
+    line(x,cy-102,x+textWidth,cy-102,deck.rule)
+    if p.row==0 then
+        lettering(48,6,x-3,cy-37,"听音浮标",deck.paper)
+        rhythm(x+105,cy+36,g.echoIndex,0)
+    else
+        lettering(56,6,x-3,cy-39,lin and "林澈" or "乔岚",deck.paper)
+        txt(body,21,x+147,cy-29,(lin or ending) and "海燕号" or "九号台",accent)
+        nvgFontFaceId(c,bold);nvgFontSize(c,32)
+        local width=nvgTextBounds(c,0,0,p.line)
+        txt(bold,math.min(32,32*textWidth/math.max(width,1)),x,cy+40,p.line,bright)
+    end
+    waveform(x,cy+125,textWidth,g.lineTime,g.lineTime/g.calls[g.episode].duration,false)
+    if p.fade>0 then rect(0,0,w,h,color(0,0,0,255*p.fade)) end
+end
 local function story(g,w,h)
     local x=w*.5
     if g.mode=="dialogue" then
-        if g.opening or g.tuning then
-            if g.opening and g.opening.started then
-                g.opening:draw(c,w,h)
-            else
-                connect(w,h,g,true)
-            end
-            if not T.active and not g.master then
-                T.region("skip",rightSide-85,top+41,136,58)
-                keycap(rightSide-139,top+41,52,"空格",deck);txt(bold,16,rightSide-37,top+41,"跳过",deck.paper,right)
-            end
-            return
+        if g.tuning then connect(w,h,g,true)
+        else illustratedCall(g,w,h) end
+        if not T.active and not g.master then
+            T.region("skip",rightSide-85,top+41,136,58)
+            keycap(rightSide-139,top+41,52,"空格",deck);txt(bold,16,rightSide-37,top+41,"跳过",deck.paper,right)
         end
-        local p=g.panel
-        if not p then rect(0,0,w,h,black);return end
-        local b=math.max(54,(h-w/2.33)/2)
-        rect(0,0,w,b,black);rect(0,h-b,w,b,black)
-        local call=g.calls[g.episode]
-        if call.epilogue then
-            txt(bold,16,38,b*.5,"搜救名单     /     073     乔岚",gold)
-        else
-            txt(mono,14,38,b*.5,"73    /    "..string.format("%02d",math.min(3,g.episode)).."       +       CH 09",gold)
-        end
-        if not g.master and not T.active then txt(body,13,w-34,b*.5,"空格    跳过",gray,right) end
-        local z=h-b*.5
-        local accent=p.speaker:find("乔") and gold or sea
-        txt(bold,17,leftSide+38,z,p.speaker,accent)
-        for i=1,9 do local d=3+p.level*(6+5*math.sin(g.lineTime*17+i*2));rect(leftSide+209+i*4,z-d,1.94,2*d,accent) end
-        if p.row==0 then rhythm(x,z-3,g.echoIndex,0)
-        else txt(body,call.clip and 25 or 20,x,z,p.line,bright,mid) end
-        signal(rightSide-78,z,accent)
-        if p.fade>0 then rect(0,0,w,h,color(0,0,0,255*p.fade)) end
     elseif g.mode=="seed" then
         gradient(0,0,w,h,48,252)
         signal(x-20,h*.4,gold);txt(mono,16,x,h*.46,"73    /    HOME PORT",gold,mid)

@@ -2,6 +2,7 @@
 // projection stays fixed to the hull in motion. UV.r stores baked accessibility.
 shader_type spatial;
 render_mode shading_model_pbr;
+uniform vec2 rotor=vec2(0.); // cos/sin on the twin titanium impellers only
 uniform vec3 sun_vec=vec3(.3,.2,.9);
 uniform vec3 zenith=vec3(.27,.48,.56);
 uniform sampler2D alloy_map : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -17,6 +18,16 @@ varying vec3 basisX;
 varying vec3 basisY;
 void vertex() {
     rest=VERTEX;
+    // Keep the nozzle casing, fasteners and centre bearing stationary.
+    if(VERTEX.z < -4.70 && VERTEX.z > -4.79 && dot(rotor,rotor)>.5) {
+        vec2 centre=vec2(sign(VERTEX.x)*1.82,.57);
+        vec2 p=VERTEX.xy-centre;
+        if(dot(p,p)>.013 && dot(p,p)<.113) {
+            float c=rotor.x, s=rotor.y*sign(VERTEX.x);
+            VERTEX.xy=centre+vec2(c*p.x-s*p.y,s*p.x+c*p.y);
+            NORMAL.xy=vec2(c*NORMAL.x-s*NORMAL.y,s*NORMAL.x+c*NORMAL.y);
+        }
+    }
     side=NORMAL;
     basisX=(MODEL_MATRIX*vec4(1.0,0.0,0.0,0.0)).xyz;
     basisY=(MODEL_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz;
@@ -42,11 +53,13 @@ void fragment() {
     float salt=(1.-smoothstep(.015,.19,abs(freeboard-.48)))*(.16+.84*tex.b);
     float rubber=step(1.5,finish.z);
     vec3 base=pigment*(.85+tex.a*.32);
-    float wear=1.-rubber;
+    // Negative wear marks sheltered upholstery, including the headrests.
+    float cushion=1.-step(0.,UV.y);
+    float wear=(1.-rubber)*(1.-cushion);
     base=mix(base,vec3(.076,.038,.018),edge*.48*wear);
     base=mix(base,vec3(.29,.33,.34),pits*wear);
     vec4 drops=texture(beads,rest.zy*.82)*mask.x+texture(beads,rest.xz*.82)*mask.y+texture(beads,rest.xy*.82)*mask.z;
-    float film=(.047+rain*.84)*(1.-rubber*.76);
+    float film=(.047+rain*.84)*(1.-rubber*.76)*(1.-cushion);
     vec3 basisZ=cross(basisX,basisY);
     vec3 bead=(basisX*(mask.z+mask.y)+basisZ*mask.x)*(drops.r-.5)+(basisY*(mask.x+mask.z)+basisZ*mask.y)*(drops.g-.5);
     float coarseness=(tex.a-.45)*.23+edge*.18;
@@ -73,5 +86,9 @@ void fragment() {
     ALBEDO=mix(pigment,ALBEDO,detail_amount);
     ROUGHNESS=mix(finish.x,ROUGHNESS,detail_amount);
     METALLIC=mix(finish.y,METALLIC,detail_amount);
-    EMISSION*=detail_amount;
+    ALBEDO=mix(ALBEDO,vec3(.56,.49,.37)*(.66+.34*contact)*(.9+.18*tex.a),cushion);
+    ROUGHNESS=mix(ROUGHNESS,.79,cushion);
+    METALLIC*=1.-cushion;
+    // Diffuse light through the side windows follows the sky even in backlight.
+    EMISSION=mix(EMISSION,ALBEDO*zenith*.14,cushion)*detail_amount;
 }

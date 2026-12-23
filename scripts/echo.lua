@@ -1,16 +1,12 @@
 -- The 73rd Knock. The original rescue route remains selectable throughout.
 local W=require("archipelago")
 local A=require("atmosphere")
-local C=require("cast")
-local Knock=require("knock")
 local goals=require("tidal").goals
 local beats=require("signals")[1].beats
 local V=Vector3
 local E={goals=goals,logDuration=6}
 local sin,cos,max,min,abs=math.sin,math.cos,math.max,math.min,math.abs
 local function clamp(t)return max(0,min(1,t)) end
-local function ease(v) v=clamp(v);return v*v*(3-2*v) end
-local function ramp(t,a,b)return ease((t-a)/(b-a)) end
 local function sound(s,k,gain)
     s:Stop();s:Play(assert(cache:GetResource("Sound","Sounds/"..k..".ogg")),0,gain)
 end
@@ -31,24 +27,18 @@ function E.talk(g,id)
     if call.beats then
         g.voice:Stop();g.music.attenuation=0
         g.logStart=Time:GetSystemTime()
-        g.opening=Knock.new(g)
-        if g.opening then
-            g:camera(0);W.eye.fov=54
-        else g.tuning=0 end
+        g.tuning=true
     else
-        C.prepareCrew()
         sound(g.voice,call.clip or "Talk"..id,.91)
     end
     g:save()
 end
 function E.exit(g)
-    local opening=g.opening
-    if opening then opening:close();g.opening=nil end
-    C.hide(W);g.voice:Stop()
+    g.voice:Stop()
     g.awaitAnswer=false;g.logStart=nil
     g.mode="play";g.panel=nil;g.tuning=nil;g.window=false;g.pulse=0
     g:guide();g:camera(0);W.eye.fov=54
-    if opening or g.submerged then g.submerged=false;W.tick(0,g) end
+    if g.submerged then g.submerged=false;W.tick(0,g) end
     g:save()
 end
 function E.choose(g)
@@ -100,105 +90,44 @@ function E.transit(g)
         end
     end
 end
-local function wave(str,t)
-    if t<0 then return 0 end
-    local v=t*30;local i=math.floor(v)+1
-    local x=(str:byte(i) or 48)-48;local y=(str:byte(i+1) or 48)-48
-    return (x+(y-x)*(v-i+1))/9
+-- Use the same six expressions as the radio and the station gallery.
+local radio=require("signals")
+local function expression(who,role)
+    if who==0 then return (role=="smile" and radio[3].lead or radio[4].lead).image end
+    if role=="smile" then return radio[4].tail.image end
+    if role=="weak" then return radio[2].tail.image end
+    if role=="listen" or role=="push" or role=="shock" then return radio[3].tail.image end
+    return radio[2].lead.image
 end
----@param id integer
-local function portrait(g,id,t,dt)
-    local show=g.calls[id] --[[@as TideScene]]
+local function portrait(g,show,t,dt)
     local rows=show.lines
     local i=1
-    for k=2,#rows do if t>rows[k][4]-.298 then i=k end end
-    -- A sky capture starting on a cut can leave the new seat empty for one frame.
-    -- Spend that frame on the outgoing shot, only in the gap before the subtitle.
-    local beforeSubtitle=t<=rows[i][4]-.161
-    local capturing=A.capture.capturing
-    if beforeSubtitle and g.panel and g.panel.row>0 and g.panel.row~=i and capturing and not g.panel.capturing then
-        i=g.panel.row
+    for k=2,#rows do if t>=rows[k][4]-.15 then i=k end end
+    local line=rows[i]
+    local who,text,role=line[1],line[2],line[3]
+    local u=t-line[4]
+    if show.beats and role=="shock" then
+        local count,answer=text:match("^(.-……)(.+)$")
+        if count then text=u<1.85 and count or answer end
     end
-    local line=rows[i];local j=line[1];local role=line[3]
-    local u=t-line[4];local len=line[5]-line[4];local f=clamp(u/len)
-    local jaw,round=wave(line[6],u),wave(line[7],u)
-    -- Don't reveal Qiao on the deck before the rescue. Follow her knock to the glass.
-    if show.beats and i==1 then
-        if not g.submerged then g.submerged=true;g.dive={index=1} end
-        local b=W.sites[1]
-        W.cam.position=V(b.x+3.28-.92*f,-23.95+.18*f,b.z-8.26+f)
-        W.cam:LookAt(V(b.x-2.34,-22.53,b.z-2.71));W.eye.fov=48-4*f
-        g.panel={speaker="九号台     /     求救",line=beforeSubtitle and "" or line[2],level=jaw,
-            fade=0,row=i,capturing=capturing}
-        W.tick(dt,g);return
+    -- Keep the framing continuous while the speaker changes.
+    if show.beats then
+        local b=goals[1]
+        local f=math.min(t,show.duration)
+        W.cam.position=V(b.x+10-f*.7,3.1+f*.32,b.z-20+f*.54)
+        W.cam:LookAt(V(b.x,6.5,b.z));W.eye.fov=42
+    else
+        W.cam.position=V(-19,6,6);W.cam:LookAt(V(-42,8,37));W.eye.fov=50
     end
-    if g.submerged then g.submerged=false;g:camera(0) end
     W.tick(dt,g)
-    -- Ease single-sample peaks without making the lips lag the voice after a cut.
-    local pose={
-        jaw=.50*jaw+.22*wave(line[6],u-1/30)+.17*wave(line[6],u+1/30),
-        round=.44*round+.20*wave(line[7],u-1/30)+.20*wave(line[7],u+1/30),
-    }
-    local p=ramp(f,.06,.34);local q=ramp(f,.58,.92)
-    local stress=sin(f*math.pi);local exhale=sin(f*math.pi*2)
-    local touch=ramp(u,-.227,.416)*(1-ramp(u,len-.63,len-.042))
-    if role=="report" then
-        pose.pitch=-5+7*p;pose.up=-.64+.68*ramp(f,0,.14);pose.reach=1-p;pose.brow=-.21
-    elseif role=="listen" then
-        pose.listen=touch;pose.lift=.38;pose.gaze=.64-.61*q;pose.nod=.33*exhale
-    elseif role=="shock" then
-        -- She recognises the knock before bringing her hand to her ear.
-        local startle=ramp(u,.015,.16)
-        pose.gaze=.13+.77*startle-.74*q;pose.lift=.82*startle-.36*q;pose.brow=-.46+.88*startle
-        pose.listen=ramp(u,.09,.84)*(1-ramp(u,len-.68,len+.13))
-        pose.lean=.7*p;pose.smile=.28*q;pose.pitch=3+3*q
-    elseif role=="ask" then
-        pose.nod=.5*exhale-.55;pose.brow=.45;pose.lift=.55*p;pose.lean=.72*stress;pose.up=.27;pose.gaze=.32
-    elseif role=="weak" then
-        pose.nod=.62-.42*q;pose.lift=.36*q;pose.brow=-.62+.84*q;pose.pitch=-3.8+5*q
-        pose.up=-.55+.71*ramp(f,.31,.49);pose.blink=ramp(f,.12,.19)*(1-ramp(f,.21,.32))
-    elseif role=="smile" then
-        -- Meet her sister's gaze before the smile catches up with the reply.
-        local answer=ramp(f,.2,.78)
-        pose.smile=.12+.76*answer;pose.nod=.52*exhale;pose.brow=.26;pose.lift=.46*stress
-        pose.up=-.31+.59*p;pose.gaze=-.66+.711*p;pose.lean=-.3
-    elseif role=="steady" then
-        pose.nod=.43*exhale;pose.smile=.06+.44*q;pose.up=-.28+.61*p
-        pose.brow=-.62+.85*p;pose.lift=.44*stress;pose.lean=.4*p
-    elseif role=="push" then
-        pose.reach=touch;pose.nod=.69*exhale;pose.lean=stress;pose.gaze=.51-.74*p+.534*q
-        pose.brow=-.76+.35*q;pose.pitch=-3.7+5.21*q;pose.up=-.52+.96*ramp(f,.56,.699)
-    else
-        pose.nod=.36*exhale;pose.smile=.13+.31*q;pose.up=.13;pose.brow=-.491+.48*q
+    local fade=clamp(1-min(t*4,(show.duration-t)*5))
+    if show.beats and i==1 and u<-.15 then
+        g.panel={row=0,fade=fade}
+        return
     end
-    pose.nod=(pose.nod or 0)+.149*sin(u*5.74)*stress
-    -- Keep the switch in frame for the whole line, even as the hand pulls back.
-    local console=pose.reach~=nil
-    local side=j==0 and 1 or -1
-    local push=ease(f)
-    local speaker=j==0 and "林  澈     /     海燕号" or "乔  岚     /     九号台"
-    local subtitle=line[2]
-    if show.clip then
-        -- Move closer as Lin recognises the signal, not on the first syllable.
-        local closer=role=="shock" and ramp(u,1.3,2.55) or 0
-        pose.eye=V(side*(3.5-.8*push),2.35-.15*push,-12.6+push+2.2*closer)
-        pose.focus=V(side*.8,1.46,0)
-        if j==1 then speaker="乔  岚     /     海燕号" end
-        if role=="shock" then
-            local count,answer=subtitle:match("^(.-……)(.+)$")
-            subtitle=u<1.85 and count or answer
-        end
-    else
-        local x=role=="shock" and 1.5 or ({4.9,6.7,3.4,5.8})[(id+i)%4+1]
-        local height,depth=console and 3.6 or 2.7,console and 24.8 or 17.6
-        pose.eye=V(side*(x-.56*push),height-.12*push,-depth+.64*push)
-        pose.focus=console and V(side*2,-.32,0) or V(side*1.46,1.12,0)
-    end
-    -- The letterbox is width-limited up to 2:1. Keep the same framing inside it.
-    pose.fov=2*math.deg(math.atan(.46/min(2,W.eye.aspectRatio)))
-    C.shot(W,g,j,t,pose)
-    g.panel={speaker=speaker,line=not beforeSubtitle and t<line[5]+.292 and subtitle or "",level=jaw,
-        fade=clamp(1-min(t*3.4,(show.duration-t)*2.78)),row=i,capturing=capturing}
+    g.panel={row=i,who=who,image=expression(who,role),fade=fade,
+        line=u>=-.05 and t<line[5]+.29 and text or "",
+        opacity=clamp((u+.15)/.15)}
 end
 local function epilogue(g,dt)
     if g.seed==2 then
@@ -217,31 +146,11 @@ function E.frame(g,dt,k)
         local show=g.calls[g.episode] --[[@as TideScene]]
         local finish=k.skip
         if g.awaitAnswer and (k.answer or input:GetMouseButtonPress(MOUSEB_LEFT)) then g.awaitAnswer=false end
-        -- Both openings warm up behind the log. Count that time toward its six seconds.
-        if g.logStart and ((Time:GetSystemTime()-g.logStart)&0xffffffff)>=E.logDuration*1000 then g.logStart=nil end
-        local waiting=g.awaitAnswer or g.logStart~=nil
-        if g.opening and not finish then
-            if not g.opening:step(dt,waiting) then return true end
-            finish=true
-        end
         if g.tuning and not finish then
-            -- The mixer runs through first-use shader stalls. Render each setup through
-            -- the two-frame cut guard, then settle back on the buoy before the first knock.
-            local shot=g.signalReady and #show.lines+2 or g.tuning//3
-            if shot>#show.lines+1 and waiting then return true end
-            g.tuning=g.tuning+1
+            if ((Time:GetSystemTime()-g.logStart)&0xffffffff)<E.logDuration*1000 or g.awaitAnswer then return true end
+            g.logStart=nil;g.tuning=nil
+            sound(g.voice,show.clip,.91)
             dt=0
-            local line=show.lines[shot]
-            if line then
-                portrait(g,g.episode,line[4],0)
-                g.submix.gain=0
-                return true
-            end
-            C.hide(W)
-            if shot>#show.lines+1 then
-                g.signalReady=true;g.tuning=nil
-                sound(g.voice,show.clip,.91)
-            end
         end
         if not finish then g.lineTime=g.lineTime+dt end
         local t=g.lineTime
@@ -256,18 +165,13 @@ function E.frame(g,dt,k)
             end
             return true
         end
-        if show.beats and t<show.lines[1][4]-.22 then
-            local b=goals[1]
+        g.pulse=0
+        if show.beats then
             local hit=t>=beats[3] and 3 or t>=beats[2] and 2 or t>=beats[1] and 1 or 0
             g.echoIndex=hit
             g.pulse=hit>0 and clamp(1-(t-beats[hit])/(hit==3 and .68 or .27)) or 0
-            W.cam.position=V(b.x+10-t*2,3.1+t,b.z-20+t*1.6)
-            W.cam:LookAt(V(b.x,6.5,b.z));W.eye.fov=42
-            g.panel={speaker="听音浮标",line="",level=g.pulse,row=0,fade=clamp(1-6*t),capturing=false}
-            W.tick(dt,g);return true
         end
-        g.pulse=0
-        portrait(g,g.episode,t,dt);return true
+        portrait(g,show,t,dt);return true
     end
     if mode=="epilogue" then
         g.after=g.after+dt

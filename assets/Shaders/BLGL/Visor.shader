@@ -35,7 +35,8 @@ void fragment(){
     float glint=pow(max(0.,dot(ray,sun_vec)),35.);
     vec3 cloud=vec3(.014,.057,.081)*(1.-field.r)+vec3(.074,.111,.128)*field.b;
     cloud+=vec3(1.,.63,.39)*silver*(.42+.77*glint)*(1.-rain);
-    vec3 reflected=zenith*(mix(vec3(.003,.009,.016),cloud,sky)+vec3(.025,.066,.082)*exp(-abs(ray.y)*8.));
+    vec3 sea=vec3(.038,.113,.16)*(.72+.74*field.b);
+    vec3 reflected=zenith*(mix(sea,cloud,sky)+vec3(.042,.091,.11)*exp(-abs(ray.y)*8.));
     float seal=smoothstep(.004,.034,min(UV.x,1.-UV.x))*smoothstep(.007,.058,min(UV.y,1.-UV.y));
     float brow=smoothstep(.06,.32,UV.y);
     vec3 ripple=across*(drops.r-.5)+cross(across,NORMAL)*(drops.g-.5);
@@ -44,5 +45,5 @@ void fragment(){
     EMISSION=(reflected*(.72+fresnel*2.7)*(.32+.68*brow)+vec3(.04,.106,.14)*film*drops.b)*seal*detail_amount;
     METALLIC=.42;
     ROUGHNESS=.091+.23*(1.-seal)+film*(.09*drops.a-.051*drops.b);
-    ALPHA=1.-(.23+.18*brow)*(1.-fresnel)*seal*detail_amount;
+    ALPHA=1.-(.36+.23*brow)*(1.-fresnel)*seal*detail_amount;
 }

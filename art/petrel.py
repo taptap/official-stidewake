@@ -12,7 +12,12 @@ def rail(points,r,mat,n=8):
     for a,c in zip(points,points[1:]):tube(a,c,r,mat,n)
     for p in points[1:-1]:m.sphere(p,(r,r,r),mat,8,5)
 def face(points,mat,wear=.0):
-    if len(points)==4 and mat in (g,l,'red','warm',y):
+    if mat==g and len(points)>4:
+        # Project the hatch pane across its whole cap, with the seal only at the rim.
+        x0,y0,_=np.min(points,axis=0)
+        x1,y1,_=np.max(points,axis=0)
+        m.polygon(points,mat,[((x-x0)/(x1-x0),(y1-y_)/(y1-y0)) for x,y_,_ in points])
+    elif len(points)==4 and mat in (g,l,'red','warm',y):
         m.polygon(points,mat)
     else:
         m.polygon(points,mat,[(.5,wear)]*len(points))
@@ -26,10 +31,15 @@ def panel(levels,materials,caps=None):
 def section(x,yy,z,W,H,r):
     a=x-W/2;c=x+W/2;e=yy-H/2;f=yy+H/2
     return [(a+r,e,z),(a,e+r,z),(a,f-r,z),(a+r,f,z),(c-r,f,z),(c,f-r,z),(c,e+r,z),(c-r,e,z)]
-def block(x,yy,z,W,H,D,r,mat,cap=None):
+def block(x,yy,z,W,H,D,r,mat,cap=None,opening=None):
     r=min(r,min(W,H,D)*.42)
     layers=[section(x,yy,z+ix*(D/2-cut),W-1.15*cut,H-1.15*cut,max(.001,r-cut*.77)) for ix,cut in [(-1,r),(-1,0),(1,0),(1,r)]]
-    panel(layers,mat,[cap or mat]*2)
+    if opening:
+        cy,width,height,radius=opening
+        aft,fore=[section(x,cy,z+dz,width,height,radius) for dz in (-D/2,D/2)]
+        panel([aft,*layers,fore,aft],mat)
+    else:
+        panel(layers,mat,[cap or mat]*2)
 def deckloop(yy,x,z,W,D,r):
     return [(X,yy,Z) for X,Z,_ in section(x,z,0,W,D,r)[::-1]]
 def housing(rows,mat,top):
@@ -80,11 +90,26 @@ def print_on(surface,rect,cols=1,rows=1,mat='transfers'):
 
 def keel(t):
     rows=[(-4.22,1.82,1.16,1.22),(-4.02,1.82,1.39,1.35),(-1.83,1.82,1.38,1.31),(-1.74,1.82,1.34,1.28),(.48,1.8,1.24,1.3),(1.93,1.76,1.17,1.38),(2.04,1.752,1.16,1.39),(2.24,1.74,1.14,1.405),(2.36,1.72,1.13,1.415),(3.9,1.47,.96,1.57),(4.55,1.28,.72,1.58),(5.16,1.01,.37,1.47),(5.23,.98,.29,1.36)]
+    # Rake the stems into the keel. A constant offset from the dipping
+    # gunwale used to leave two downward-facing points below the forefoot.
+    # Station -> (keel y,z, lower chine y,z, setback under the rubbing strake).
+    forefoot={3.9:(-.52,3.90,-.09,3.90,0.),
+              4.55:(-.48,4.34,-.04,4.46,.025),
+              5.16:(-.37,4.62,.045,4.93,.10),
+              5.23:(-.26,4.74,.11,5.025,.115)}
     hull=[]
     for z,c,width,H in rows:
         x=t*c;R=width*.5
         coords=[(-.29,H-1.93),(-.64,H-1.54),(-1,H-.74),(-1.015,H-.66),(-1.015,H-.55),(-.96,H-.53),(-.93,H-.17),(-.65,H-.018),(-.51,H),(.51,H),(.65,H-.018),(.93,H-.17),(.96,H-.53),(1.015,H-.55),(1.015,H-.66),(1,H-.74),(.64,H-1.54),(.29,H-1.93)]
-        hull.append([(x+dx*R,yy,z) for dx,yy in coords])
+        ring=[(x+dx*R,yy,z) for dx,yy in coords]
+        if z in forefoot:
+            ky,kz,cy,cz,rake=forefoot[z]
+            for i,(px,py,pz) in enumerate(ring):
+                j=min(i,len(ring)-1-i)
+                if j==0: ring[i]=(px,ky,kz)
+                elif j==1: ring[i]=(px,cy,cz)
+                else: ring[i]=(px,py,pz-rake*max(0.,(H-py)/.74))
+        hull.append(ring)
     def paint(j,i):
         if i<=2 or i>=16:return b if i==1 or i==17 else d
         if i in (3,15):return w
@@ -93,7 +118,12 @@ def keel(t):
         if j in (5,7):return w
         if i==9 and j<3:return d
         return o
-    panel(hull,paint,[d,b])
+    panel(hull,paint)
+    face(hull[0],d)
+    # Follow the turn of the stem in strips; a fan would bridge the curve.
+    tip=hull[-1]
+    for i in range(len(tip)//2-1):
+        face([tip[i],tip[-1-i],tip[-2-i],tip[i+1]],b if i>=2 else d)
     # inlaid waterjet channels, cooling louvres and service rail
     jet(t)
     block(t*1.82,1.16,-4.25,1.09,.215,.235,.07,b)
@@ -157,19 +187,25 @@ def keel(t):
     for Z in [-3.54,-3.39,-3.24]:
         disc(t*1.19,1.55,Z,.069,.08,u)
 
+def cushion(x,yy,z,width,height,depth,radius):
+    # Marine reserves negative wear for dry upholstery in the enamel slot.
+    start=len(m.vertices)
+    block(x,yy,z,width,height,depth,radius,w)
+    for i in range(start,len(m.vertices)):
+        m.vertices[i]=(*m.vertices[i][:-1],-1.)
+
 def bridge():
-    # Inside the smoked panes: reverse lining, chart table, paired suspension seats.
-    bottom=deckloop(1.805,0,.032,2.588,3.41,.4)
-    top=deckloop(2.837,0,-.32,2.201,2.27,.27)
-    panel([top,bottom],d)
-    block(0,1.826,.85,1.95,.332,.722,.069,b)
+    # Leave the view through the opposite windows open between the mullions.
+    block(0,1.826,.85,1.95,.332,.722,.069,d)
     block(0,2.01,.94,1.76,.113,.463,.035,d)
     block(0,2.078,.87,.39,.154,.251,.03,b)
     for t in (-1,1):
         x=t*.504
-        block(x,2.048,-.417,.592,.783,.197,.086,b)
+        block(x,2.048,-.417,.592,.783,.197,.086,d)
+        for row in range(3):
+            cushion(x,1.963+.166*row,-.308,.418,.163,.092,.035)
         block(x,2.426,-.419,.42,.046,.174,.016,o)
-        block(x,2.53,-.413,.367,.195,.16,.041,d)
+        cushion(x,2.53,-.413,.367,.195,.16,.041)
         block(x,2.115,.76,.457,.28,.153,.041,b)
         block(x,2.115,.678,.367,.201,.016,.006,l)
         for j in range(4):
@@ -205,11 +241,11 @@ def cabin():
         for i in range(4):
             block(.743*t,3.094,-.66+.22*i,.174,.019,.086,.009,b)
     digits((-.415,3.093,-.387),(.651,0,0),(0,0,.68),w)
-    # Inset rear access plug, backlit hatch release
-    block(0,2.196,-1.685,1.09,1.47,.466,.141,b)
-    block(0,2.166,-1.916,.961,1.395,.125,.104,w)
-    block(0,2.375,-1.979,.81,.714,.083,.096,d)
-    block(0,2.394,-2.019,.71,.585,.035,.067,g)
+    # Stepped reveal through the door, painted surround and rubber seal.
+    block(0,2.196,-1.685,1.09,1.47,.466,.141,d,opening=(2.394,.79,.66,.086))
+    block(0,2.166,-1.916,.961,1.395,.125,.104,w,opening=(2.394,.755,.619,.077))
+    block(0,2.375,-1.979,.81,.714,.083,.096,b,opening=(2.394,.697,.572,.063))
+    face(section(0,2.394,-2.014,.71,.585,.067),g)
     block(0,1.8,-1.984,.697,.096,.057,.017,d)
     block(.197,1.8,-2.019,.11,.037,.019,.007,l)
     for t in [-1,1]:
@@ -317,7 +353,7 @@ if __name__=='__main__':
     outfitting()
     mapped=[i for mat in ['transfers','pennant',g,l,'red','warm',y] for i in m.groups[mat]]
     uv=np.asarray(m.vertices)[mapped,6:8]
-    bake(m)
+    bake(m,transparent={g})
     m.vertices[mapped,6:8]=uv
     slots=m.save("Kestrel")
     (ROOT/'scripts/kestrel.lua').write_text("return {"+",".join(json.dumps(k) for k in slots)+"}\n",encoding="utf8")
