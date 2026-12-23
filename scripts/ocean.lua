@@ -111,6 +111,11 @@ function Ocean.Create(scene)
     Wake.create()
 end
 
+-- The compact water and the intertidal material must use the same spectrum.
+function Ocean.bindWaves(mat)
+    spectrum.bind(mat,Ocean.time,longGain,midGain,Ocean.compact)
+end
+
 ---@param time number
 ---@param camPos Vector3
 ---@param params table
@@ -133,8 +138,8 @@ function Ocean.Update(time, camPos, params)
     else
         midGain=Ocean.heightScale*1.36
     end
-    spectrum.bind(material,time,longGain,midGain,Ocean.compact)
     Ocean.time=time
+    Ocean.bindWaves(material)
     Ocean.caustic:SetShaderParameter("clock_s",Variant(time))
     -- Filter over camera travel, not boat speed: a stationary photo of a
     -- moving boat should retain the fine ripples.

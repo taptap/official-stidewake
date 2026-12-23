@@ -16,8 +16,14 @@ uniform vec4 wave2=vec4(0.);
 uniform vec4 wave3=vec4(0.);
 uniform vec4 wave4=vec4(0.);
 uniform vec4 wave5=vec4(0.);
-uniform vec4 wave6=vec4(0.);
-uniform vec4 wave7=vec4(0.);
+uniform vec4 chop1=vec4(0.);
+uniform vec4 chop2=vec4(0.);
+uniform vec4 chop3=vec4(0.);
+uniform vec4 chop4=vec4(0.);
+uniform vec4 chop5=vec4(0.);
+uniform vec4 chop6=vec4(0.);
+uniform vec4 chop7=vec4(0.);
+uniform vec4 chop8=vec4(0.);
 varying vec4 shore;
 
 vec4 film_at(vec2 p){
@@ -28,10 +34,37 @@ vec4 film_at(vec2 p){
     return water*(1.-smoothstep(.35,.47,max(edge.x,edge.y)));
 }
 
-vec3 swell(vec2 p,vec4 w){
-    float phase=dot(p,w.xy)+w.z;
-    float speed=sqrt(9.81*length(w.xy));
-    return w.w*vec3(cos(phase),cos(phase-.73*speed),-speed*sin(phase));
+// xy samples the current surface, zw the same fixed shoreline 0.73 s ago.
+// Wave phases travel with -omega*t. Undo Swell's horizontal displacement
+// twice, exactly as spectrum.height does for the hull.
+vec2 shore_phase(vec4 q,vec4 w,float omega){
+    return vec2(dot(q.xy,w.xy),dot(q.zw,w.xy))+w.z+vec2(0.,.73*omega);
+}
+vec4 unchop(vec4 q,vec4 w,float sharpness){
+    float k=length(w.xy);
+    float omega=sqrt(k*(9.81+.000074*k*k));
+    vec2 shift=sin(shore_phase(q,w,omega))*(sharpness*w.w/max(k,.0001));
+    return w.xyxy*shift.xxyy;
+}
+vec4 correction(vec4 q){
+    return unchop(q,wave0,.85)+unchop(q,wave1,.85)+unchop(q,wave2,.85)
+        +unchop(q,wave3,.85)+unchop(q,wave4,.85)+unchop(q,wave5,.85)
+        +unchop(q,chop1,1.15)+unchop(q,chop2,1.15)+unchop(q,chop3,1.15)+unchop(q,chop4,1.15)
+        +unchop(q,chop5,1.15)+unchop(q,chop6,1.15)+unchop(q,chop7,1.15)+unchop(q,chop8,1.15);
+}
+vec3 swell(vec4 q,vec4 w){
+    float k=length(w.xy);
+    float omega=sqrt(k*(9.81+.000074*k*k));
+    vec2 phase=shore_phase(q,w,omega);
+    return w.w*vec3(cos(phase),omega*sin(phase.x));
+}
+vec3 contact(vec2 p){
+    vec4 q=p.xyxy+correction(p.xyxy);
+    q=p.xyxy+correction(q);
+    return swell(q,wave0)+swell(q,wave1)+swell(q,wave2)
+        +swell(q,wave3)+swell(q,wave4)+swell(q,wave5)
+        +swell(q,chop1)+swell(q,chop2)+swell(q,chop3)+swell(q,chop4)
+        +swell(q,chop5)+swell(q,chop6)+swell(q,chop7)+swell(q,chop8);
 }
 
 void vertex(){
@@ -42,8 +75,8 @@ void vertex(){
     if(surf.w>.5 && blade){
         shore=film_at(p);
     }else if(surf.w<-.5 && length(CAMERA_POSITION_WORLD-VERTEX)<110.){
-        vec3 s=swell(p,wave0)+swell(p,wave1)+swell(p,wave2)+swell(p,wave3)
-              +swell(p,wave4)+swell(p,wave5)+swell(p,wave6)+swell(p,wave7);
+        vec3 s=contact(p);
+        s.z=clamp(s.z,-2.,2.);
         float reach=s.x+.09+.35*max(0.,s.z);
         shore=vec4(s.x,max(reach,s.y-.24),max(reach,s.y),s.z);
     }

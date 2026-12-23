@@ -102,13 +102,7 @@ function Wash.tick(eye,weather,light)
     if Ocean.heightScale==0 then
         previous=nil
     elseif Ocean.compact then
-        local sea=Ocean.body.node:GetComponent("StaticModel"):GetMaterial(0)
-        -- Swell has no displacement texture. Its eight waves still give the
-        -- correct contact height and an estimate of the preceding crest.
-        for i=0,7 do
-            local key="wave"..i
-            shore:SetShaderParameter(key,sea:GetShaderParameter(key))
-        end
+        Ocean.bindWaves(shore)
         mode=-1
     elseif pass then
         if advance(pass,eye) then
