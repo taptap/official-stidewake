@@ -109,7 +109,7 @@ function TideUpdate(_,data)
         -- Leave one audio buffer of slack and let silent devices advance by dt.
         if g.mode=="film" then
             g.movie=math.max(g.movie,g.music.timePosition-dt-.022)
-        elseif g.mode=="dialogue" and not g.tuning and not g.opening then
+        elseif g.mode=="dialogue" and not g.tuning then
             g.lineTime=math.max(g.lineTime,g.voice.timePosition-dt-.022)
         end
         if g.station then Station.step(g,dt,k)
@@ -131,13 +131,13 @@ function TideUpdate(_,data)
         or (g.mode=="photo" and g.photo.index) or 0
     if not previous or previousMode~=g.mode or previousShot~=shot or (previous-here):Length()>5 then cutGuard=2 end
     -- Preserve fine wave reflections on fast passes. Keep the longer shutter
-    -- for character and story shots, which have their own camera timing.
+    -- for story shots, which have their own camera timing.
     local fastView=g.mode=="play" or (g.mode=="photo" and g.photo.run~=nil)
     if fastView~=shortShutter then
         require("atmosphere").zone:SetMotionBlurAmount(fastView and .055 or .18)
         shortShutter=fastView
     end
-    local enable=cutGuard<=0 and not g.opening
+    local enable=cutGuard<=0
     if enable~=blurState then require("atmosphere").zone:SetMotionBlurEnabled(enable);blurState=enable end
     cutGuard=math.max(0,cutGuard-1)
     previous,previousMode,previousShot=here,g.mode,shot
@@ -146,6 +146,5 @@ end
 function Stop()
     if Perf.enabled then Perf.toggle() end
     if g and not review then g:save() end
-    if g and g.opening then g.opening:close() end
     U.close();g=nil;boot=nil
 end

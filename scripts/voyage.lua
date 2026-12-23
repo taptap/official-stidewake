@@ -13,17 +13,15 @@ local V=Vector3
 ---@field wind SoundSource
 ---@field submix SoundSource
 ---@field fx SoundSource
----@field opening? TideKnock
 ---@field station? TideStation
 ---@field awaitAnswer? boolean
 ---@field logStart? integer
----@field tuning? integer
----@field signalReady? boolean
+---@field tuning? boolean
 ---@field lineTime number
 ---@field cue? TideRadio
 ---@field touchMsg? string
 ---@field calls (TideRadio|TideScene)[]
----@field panel? {row: integer, speaker: string, line: string, level: number, fade: number, capturing: boolean}
+---@field panel? {row: integer, who?: integer, image?: string, line?: string, fade: number, opacity?: number}
 ---@field photo? {index: integer, still: boolean}
 local G={}; G.__index=G
 local sin,cos,rad,abs,min,max=math.sin,math.cos,math.rad,math.abs,math.min,math.max
@@ -155,7 +153,7 @@ function G:embark()
     if self:start(false) then return end
     Echo.choose(self)
     -- Only the first browser call needs a gesture to unlock audio.
-    if self.opening or self.tuning then self.awaitAnswer=GetPlatform()=="Web" end
+    if self.tuning then self.awaitAnswer=GetPlatform()=="Web" end
 end
 function G:guide()
     self.count=0
@@ -359,9 +357,9 @@ function G:step(dt,k)
     local mix=self.music.attenuation
     mix=target+(mix-target)*math.exp(-dt*(target<mix and 14 or 3))
     self.music.attenuation=abs(mix-target)<.001 and target or mix
-    local bed=self.opening and 0 or film and .24 or .23+.77*mix
+    local bed=film and .24 or .23+.77*mix
     self.engine.attenuation=bed;self.wind.attenuation=bed;self.submix.attenuation=bed
-    if k.hide and not self.tuning and not self.opening then self.hide=not self.hide end
+    if k.hide and self.mode~="dialogue" then self.hide=not self.hide end
     if self.mode=="photo" then require("gallery").frame(self,dt,k);return end
     if self.mode=="play" and k.photo then require("gallery").enter(self);return end
     if Echo.frame(self,dt,k) then return end

@@ -318,13 +318,12 @@ function R:echo(g,dt)
     if i==1 then
         self.savePath=g.path
         g.path=nil;g:embark()
-        assert(g.mode=="dialogue" and g.episode==1 and (g.opening or g.tuning) and not g.voice.playing)
-        if g.opening then A.tod,A.weather,A.weatherTarget,A.wet=21,.82,.94,.73 end
+        assert(g.mode=="dialogue" and g.episode==1 and g.tuning and not g.voice.playing)
         g:step(.08,{skip=true})
-        assert(g.mode=="play" and e.target(g)==e.goals[1] and not g.opening and not g.tuning and not g.voice.playing)
+        assert(g.mode=="play" and e.target(g)==e.goals[1] and not g.tuning and not g.voice.playing)
         g:step(.01,{repeatTalk=true})
         assert(not g.awaitAnswer)
-        -- Hold both paths past warm-up, as on a browser awaiting its first tap.
+        -- Web replay waits for the first tap and the log timer.
         g.awaitAnswer=true
         return
     end
@@ -342,67 +341,55 @@ function R:echo(g,dt)
             g:step(dt,{})
             return
         end
-        local root=require("cast").root
-        if g.opening then
-            assert(i<900 and not g.panel and not W.diver.enabled)
-            if g.lineTime<1.8 then g:step(dt,{});return end
-            assert(root:GetChild("TrialIce").enabled and not root:GetChild("TrialSun").enabled)
-            assert(A.tod==17.48 and A.weather==0 and A.wet==0)
-            assert(g.voice.sound==g.opening.clip and math.abs(g.voice.sound.length-5)<.001)
-            assert(g.music.attenuation==0 and not W.boat.enabled and W.dof.enabled)
-            self:capture("knock")
-            print("TIDE opening replay",g.lineTime)
-            g:step(.01,{skip=true})
-            assert(A.tod==21 and A.weather==.82 and A.weatherTarget==.94 and A.wet==.73)
-        else
-            assert(not g.tuning and g.lineTime==0 and g.panel.row==0 and not W.diver.enabled and W.boat.enabled)
-            assert(g.voice.playing and math.abs(g.voice.sound.length-8)<.01)
-            g.lineTime=2.2;g:step(.01,{})
-            assert(W.diver.enabled and g.panel.row==1)
-            g:step(.01,{skip=true})
+        assert(not g.tuning and g.lineTime==0 and g.panel.row==0 and W.boat.enabled)
+        assert(g.voice.playing and math.abs(g.voice.sound.length-8)<.01)
+        g.lineTime=2.2;g:step(.01,{})
+        assert(g.panel.image==g.calls[2].tail.image and not W.diver.enabled)
+        g:step(.01,{skip=true})
+        assert(g.mode=="play" and e.target(g)==e.goals[1] and not g.voice.playing and not g.panel)
+        assert(not W.dof.enabled and not require("cast").root)
+        g:step(.01,{photo=true})
+        for n=1,require("gallery").viewCount do
+            g:step(.01,{preset=true});assert(g.photo.actor==nil)
         end
-        assert(g.mode=="play" and e.target(g)==e.goals[1] and not g.opening and not g.voice.playing and not W.diver.enabled)
-        assert(W.boat.enabled and not W.dof.enabled and not root:GetChild("TrialIce") and not root:GetChild("TrialSun"))
+        for n=1,#require("gallery").features do
+            g:step(.01,{setting=true});assert(g.photo.actor==nil)
+        end
+        g:step(.01,{photo=true});assert(g.mode=="play" and not require("cast").root)
         g.path=self.savePath;self.savePath=nil
         local f=File(g.path,FILE_WRITE)
         f:WriteLine(cjson.encode({v=1,x=0,z=0,yaw=0,hull=100,water=100,charge=100,parts=0,found=1,looted=0,ending=0,clock=0,upgrade=0,target=2}))
         f:Close();g:embark();assert(g.mode=="play" and g.count==1 and g.track==0 and g.chapter==0)
         print("TIDE v1 upgrade",g.count)
-        g:step(.02,{story=true});assert(g.mode=="dialogue" and (g.opening or g.tuning) and not g.voice.playing)
+        g:step(.02,{story=true});assert(g.mode=="dialogue" and g.tuning and not g.voice.playing)
         g.logStart=Time:GetSystemTime()-6000;self.flags={}
         return
     end
     if i>2050 then error("timeout "..g.chapter.." "..g.mode.." "..g.x.." "..g.z) end
     if g.mode=="dialogue" then
         assert(g.episode==1 or g.episode>=5,"radio took the helm")
-        if g.panel and g.episode>=5 then
-            local crew=require("cast").crew
-            local j=g.calls[g.episode].lines[g.panel.row][1]
-            local name=j==0 and "LinChe" or "QiaoLan"
-            if self.closeups then name=j==0 and "TrialSun" or "TrialIce" end
-            assert(crew[j].node.enabled and not crew[1-j].node.enabled)
-            -- Match the prefab's cache key, including the path fallback in Parts.LoadHarbour.
-            local path="Models/"..name..".mdl"
-            local model=crew[j].model.model
-            local key=model:GetName():match("^uuid://") and cache:GetResUuidPath(path) or path
-            assert(model==cache:GetResource("Model",key))
-        end
-        local cue=g.episode~=1 and 1.69 or g.opening and 3.55 or 5.5
-        if g.lineTime>cue and not self.flags[g.episode] then
-            if g.opening then
-                self.closeups=true
-                local root=require("cast").root
-                assert(not root:GetChild("TrialIce").enabled and root:GetChild("TrialSun").enabled)
-                assert(root:GetChild("Cabin").enabled and W.dof.enabled and not W.boat.enabled)
-            elseif g.episode==1 then
-                assert(g.panel.row==2 and not W.diver.enabled and require("cast").crew[0].node.enabled)
+        assert(not require("cast").root and W.boat.enabled and not W.dof.enabled)
+        if g.panel and g.panel.row>0 then
+            local p=g.panel
+            assert(p.who==g.calls[g.episode].lines[p.row][1] and cache:Exists(p.image))
+            assert(p.image:find(p.who==0 and "LinChe" or "QiaoLan"))
+            local key=g.episode.."-"..p.row
+            if not self.flags[key] and p.line~="" and p.opacity==1 then
+                print("TIDE portrait",key,p.image,p.line)
+                self.flags[key]=true
             end
-            print("TIDE acting",g.episode,g.chapter)
+            if g.episode==1 and g.lineTime>=2.7 and not self.flags.distress then
+                self:capture("distress");self.flags.distress=true
+            end
+        end
+        local cue=g.episode==1 and 6.6 or 1.69
+        if g.lineTime>cue and not self.flags[g.episode] then
+            assert(g.panel.row==2 and self.flags[g.episode.."-1"] and self.flags[g.episode.."-2"])
             self:capture("line"..g.episode);self.flags[g.episode]=true
         end
-        g:step(g.opening and dt or .13,{})
+        g:step(.13,{})
         if g.mode=="play" then
-            assert(self.flags[1] and not g.opening and W.boat.enabled and not W.dof.enabled)
+            assert(self.flags[1] and W.boat.enabled and not W.dof.enabled)
             assert(e.target(g)==e.goals[1] and g.msg:find("回敲"))
         end
         self.road=nil
@@ -442,7 +429,7 @@ function R:echo(g,dt)
         if self.done==30 then
             self:capture("shore"..g.seed)
             if self.second then
-                assert(self.got and self.n==96)
+                assert(self.got and self.n==96 and self.flags[5] and self.flags[6])
                 g:step(.05,{repeatTalk=true});assert(g.mode=="dialogue" and g.episode==6)
                 g:step(.05,{skip=true});assert(g.mode=="play" and g.seed==2)
                 print("TIDE echo complete",i);engine:Exit()

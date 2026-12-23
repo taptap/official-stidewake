@@ -14,7 +14,7 @@ local function testGallery(r,g,i,dt)
         else g:step(.015,{skip=true}) end
         g:reset();g.mode="play";g:guide()
         r.saved={g.x,g.z,g.clock,A.tod,g.hide}
-        g:step(.016,{photo=true});assert(g.mode=="photo")
+        require("gallery").enter(g,true);assert(g.mode=="photo")
     end
     local blocks={"helm","portrait","cloud","rain"}
     local j=1+(i-1)//202

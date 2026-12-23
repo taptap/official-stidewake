@@ -111,7 +111,7 @@ function T.read(g,k,dt)
         end
         if not k.brake then T.knockProgress=nil end
     end
-    if mode==g.mode and scale and (g.mode=="station" or g.mode=="dialogue" and (g.tuning or g.opening)) then
+    if mode==g.mode and scale and (g.mode=="station" or g.mode=="dialogue") then
         local click=input:GetMouseButtonPress(MOUSEB_LEFT)
         -- Web can move the visible cursor without reporting a relative mouse delta.
         local p=input:GetMousePosition()

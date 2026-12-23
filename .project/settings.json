@@ -19,6 +19,16 @@
       "../scripts",
       "../assets"
     ],
+    "texture_cooking_ignores": [
+      "Radio/Wheelhouse.jpg",
+      "Surface/LinCheDeck.png",
+      "Surface/LinCheFace.png",
+      "Surface/QiaoLanDeck.png",
+      "Surface/QiaoLanFace.png",
+      "Surface/QiaoLanFaceNormal.png",
+      "Surface/QiaoLanFaceORM.png",
+      "Surface/Stratus.png"
+    ],
     "asset_ignores": [
       "../.cache",
       "../.build",

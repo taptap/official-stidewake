@@ -37,9 +37,9 @@ def horizon(p,n,faces,samples,res,span):
             b[s,i,1]=nd
     return b
 
-def bake(mesh,samples=64):
+def bake(mesh,samples=64,transparent=()):
     v=np.array(mesh.vertices)
-    faces=np.array([i for g in mesh.groups.values() for i in g]).reshape(-1,3)
+    faces=np.array([i for material,g in mesh.groups.items() if material not in transparent for i in g]).reshape(-1,3)
     p=v[:,:3].copy();p-=(p.min(axis=0)+p.max(axis=0))*.5
     span=np.max(np.linalg.norm(p,axis=1))*2.1
     weights=horizon(p,v[:,3:6].copy(),faces,samples,1024,span).sum(axis=0)
